@@ -1,0 +1,25 @@
+# End to end checks
+
+Run these commands from the repository root after `mise install`:
+
+```sh
+mise run build
+mise run e2e
+mise run fake08
+```
+
+Mise installs the frontend compilers, shrinko8 and z8lua at the versions in `mise.toml`. The suite compiles the same two-module bouncing game from [Teal](fixtures/teal), [Fennel](fixtures/fennel) and [MoonScript](fixtures/moon). It checks the positions through two bounces and a restart. It also builds a [plain Lua 5.5 game](fixtures/runtime) and generates four stress modules with 42 live locals each.
+
+The suite runs each fixture through the Fennel source and the standalone Lua compiler. It compares their output and checks that a fresh compiler build matches the shipped file. It runs the standalone compiler outside the repository with empty Lua module search paths.
+
+For every cart, shrinko8 must report no lint errors and fewer than 4,096 tokens. Two carts must match handwritten references after packaging. The stress check counts the module wrappers and local bindings before minification.
+
+## Runtime verification
+
+If you have a licensed copy of PICO-8, put `pico8` on PATH to test the packaged runtime cart directly. Otherwise the suite uses the pinned z8lua interpreter. The test driver supplies the cart API functions and calls `_init`. The cart must print exactly `4109` followed by a newline and request shutdown. A separate [operator fixture](fixtures/operators/main.lua) compares 440 results from z8lua with the same program in standard Lua. The inputs stay within the integer range that both runtimes represent exactly. This comparison does not imply that PICO-8 has Lua's 64-bit integer or floating point semantics.
+
+The [FAKE-08 replay](fake08.md) tests a packaged cart with console input and rendered frames. This is separate from the z8lua tests, which run the generated Lua directly.
+
+## Inspect a failing fixture
+
+Run `KEEP_WORK=1 mise run e2e` to retain the temporary directory and print its path. To prepare just the frontend inputs, run `KEEP_WORK=1 mise exec -- bash tests/e2e.sh --fixtures-only`. To test a different tool build, set `TL`, `FENNEL`, `MOONC`, `LUA`, `PYTHON` or `SHRINKO8` to its absolute path.

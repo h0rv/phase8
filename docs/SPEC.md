@@ -14,9 +14,12 @@ Build a standalone CLI transpiler and static `require()` bundler in **Fennel** t
 * **Host & Bootstrap:** Develop with `fennel` on Lua 5.4/5.5; compile to a single standalone `dist/phase8.lua` executable under plain `lua`.
 
 ```text
+mise.toml         # Pinned development tools and project tasks
+mise.lock         # Resolved tool downloads and checksums
 src/
   lexer.fnl       # Lua 5.1-5.5 tokenizer with file:line:col spans
   parser.fnl      # Recursive-descent + Pratt parser -> typed-tag AST
+  literals.fnl    # String byte preservation and fixed-point literal emission
   bundler.fnl     # Static require() graph, cycle check, closure wrapping
   transform.fnl   # AST lowering, stdlib rewrites, diagnostics, optional shims
   codegen.fnl     # PICO-8 Lua emitter (safe precedence, `--` comments only)
@@ -24,10 +27,15 @@ src/
 tests/
   unit/           # Lexer, parser, transform, bundler tests
   fixtures/       # Multi-file Lua, Fennel, Teal, and MoonScript E2E projects
+  run.fnl         # Unit suite entry point
+  e2e.sh          # Frontend, cart and standalone verification
+  fake08.sh       # Headless replay of packaged carts in FAKE-08
 dist/
   phase8.lua      # Bootstrapped standalone build
 
 ```
+
+See [the AST reference](ast.md) for the node layout shared by the parser and the transform pass. Run `mise run check` for formatting, lint, unit tests, and a check that the standalone build is up to date. Run `mise run e2e` for the remaining verification tiers. `mise run fake08` adds input and video checks against a packaged game. See [the test guide](../tests/README.md) for the example projects and [compatibility notes](compatibility.md) for measured limits and cases where the specified native rewrites differ from desktop Lua.
 
 ### 2. CLI Contract
 

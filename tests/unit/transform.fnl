@@ -1,0 +1,115 @@
+(local {: lex} (require :src.lexer))
+(local {: parse} (require :src.parser))
+(local {: emit} (require :src.codegen))
+(local {: transform} (require :src.transform))
+
+(fn lower [source ?extra]
+  (local warnings [])
+  (local ctx {:rename (fn [s] s)
+              :warn (fn [t m] (table.insert warnings [t m]))
+              :fail (fn [t m]
+                      (error (string.format "%s:%d:%d: %s" t.file t.line t.col
+                                            m) 0))})
+  (each [k v (pairs (or ?extra {}))]
+    (tset ctx k v))
+  (local ts (lex source :test.lua))
+  (transform (parse ts) ts ctx)
+  (values (emit ts) warnings))
+
+(fn test []
+  (each [_ [source expected] (ipairs [["return ~a, a ~ b, c // d"
+                                       "return~a,a^^b,c\\d"]
+                                      ["return 0x1.fp3,3.5e1,4E-2,0xdead"
+                                       "return 15.5,35,0.04,0xdead"]
+                                      ["return '\\u{e9}\\0', [==[a [[ b]==]"
+                                       "return\"\\195\\169\\000\",[==[a [[ b]==]"]
+                                      ["local <const> a,b=1,2;local c <const> =3"
+                                       "local a,b=1,2;local c=3"]
+                                      ["global a=2;global b;global *" "a=2;;"]
+                                      ["function f(a,...args) return args.n end"
+                                       "function f(a,...) local args=pack(...);return args.n end"]
+                                      ["return math.floor,math.ceil,math.abs,math.sqrt"
+                                       "return flr,ceil,abs,sqrt"]
+                                      ["return math.max(1,math.min(2,3,4),5,6),math.min(1,2)"
+                                       "return max(max(max(1,min(min(2,3),4)),5),6),min(1,2)"]
+                                      ["return table.pack,table.unpack,table.remove(a),table.remove(b,i)"
+                                       "return pack,unpack,deli(a),deli(b,i)"]
+                                      ["table.insert(t,v);table.insert(t,2,string.char(x))"
+                                       "add(t,v);add(t,chr(x),2)"]
+                                      ["return table.create(4),table.create(4).x"
+                                       "return{},({}).x"]
+                                      ["return tostring,tonumber,string.sub,string.byte,string.char"
+                                       "return tostr,tonum,sub,ord,chr"]
+                                      ["local math=math.floor;return math.floor"
+                                       "local math=flr;return math.floor"]
+                                      ["repeat local pcall=1 until pcall"
+                                       "repeat local pcall=1 until pcall"]
+                                      ["for math in math.min do f(math.floor) end;return math.floor"
+                                       "for math in min do f(math.floor)end;return flr"]
+                                      ["local function pcall(io) return pcall(io) end"
+                                       "local function pcall(io)return pcall(io)end"]])]
+    (local actual (lower source))
+    (assert (= actual expected) (.. source " => " actual " != " expected)))
+  (let [out (lower "local n=0;local t={};local function pos() n=n+1;return 1 end;local function val() return n end; table.insert(t,pos(),val());local a=table.create(pos());return t[1],n,#a")
+        env {:add (fn [t v i] (table.insert t i v))}
+        (value effects size) ((assert (load out "effects" :t env)))]
+    (assert (and (= value 1) (= effects 2) (= size 0))))
+  (assert (not (pcall lower "return ('abc'):find('a')")))
+  (each [_ name (ipairs [:_G
+                         :io
+                         :os.time
+                         :debug
+                         :package.path
+                         :bit32.band
+                         :utf8
+                         :pcall
+                         :xpcall
+                         :dofile
+                         :loadfile
+                         :loadstring
+                         :string.match
+                         :string.gsub
+                         :string.find
+                         :string.gmatch
+                         :string.format
+                         :table.concat])]
+    (local (ok msg) (pcall lower (.. "return " name)))
+    (assert (and (not ok) (msg:find "test.lua:1:8:" 1 true)) name))
+  (each [_ [source col] (ipairs [["local x <close> = nil" 12]
+                                 ["local <close> x = nil" 10]])]
+    (local (ok err) (pcall lower (.. "\n  " source)))
+    (assert (and (not ok) (err:find (.. "test.lua:2:" col ":") 1 true)
+                 (err:find "close" 1 true)) source))
+  (local (output warnings)
+         (lower "return -32768,32768,-32769,math.sin,math.cos,math.atan"))
+  (assert (= 5 (length warnings)) output)
+  (each [i [col word] (ipairs [[15 "16.16"]
+                               [22 "16.16"]
+                               [28 "turn"]
+                               [37 "turn"]
+                               [46 "turn"]])]
+    (local [t msg] (. warnings i))
+    (assert (and (= t.file :test.lua) (= t.line 1) (= t.col col)
+                 (msg:find word 1 true)) msg))
+  (var used 0)
+  (assert (= "return _concat"
+             (lower "return table.concat"
+                    {:shims true
+                     :concat_name :_concat
+                     :use_concat (fn [] (set used (+ used 1)))})))
+  (assert (= used 1))
+  (assert (= "local table=t;return table.concat"
+             (lower "local table=t;return table.concat"
+                    {:shims true :use_concat (fn [] (error "unexpected shim"))})))
+  (assert (= "local _p8_flr=2;return _p8_flr,flr(2)"
+             (lower "local flr=2;return flr,math.floor(2)" {:fresh (fn [s] s)})))
+  (local bundle {:require_module (fn [s] (assert (= s :dep)) :_module)})
+  (assert (= "local require=_module;return require(x)"
+             (lower "local require=require('d\\101p');return require(x)" bundle)))
+  (assert (not (pcall lower "return require(x)" bundle)))
+  (assert (= "return require(x)" (lower "return require(x)")))
+  (assert (= "function obj:method(...) local args=pack(...);return{field=self:method(args.field)}end"
+             (lower "function Obj:Method(...Args) return {Field=self:Method(Args.Field)} end"
+                    {:rename string.lower}))))
+
+test

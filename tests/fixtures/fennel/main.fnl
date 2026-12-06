@@ -1,0 +1,7 @@
+(local bounce (require :bounce))
+(var x 0)
+(var dx 0)
+(global _init (fn [] (set (x dx) (values 1 2))))
+(global _update (fn [] (set dx (bounce x dx)) (set x (+ x dx))))
+(global _draw (fn [] (print x)))
+(values)

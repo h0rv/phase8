@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd)
+revision=${PHASE8_FAKE08_REVISION:?run via mise run fake08}
+src=${FAKE08_SRC:-${XDG_CACHE_HOME:-$HOME/.cache}/phase8/fake-08/$revision}
+fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
+case $(uname -s) in
+  Darwin) ext=dylib; flags=("ARCHFLAGS=-arch $(uname -m)") ;;
+  Linux) ext=so; flags=(platform=unix) ;;
+  *) fail 'this build supports native macOS and Linux' ;;
+esac
+for tool in cc c++ git make lua python3; do command -v "$tool" >/dev/null || fail "missing $tool"; done
+shrink=${SHRINKO8:-$(command -v shrinko8.py || true)}
+[[ -f $shrink ]] || fail 'run this script with mise exec, or set SHRINKO8 to shrinko8.py'
+shrink=$(cd "$(dirname "$shrink")" && pwd)/$(basename "$shrink")
+if [[ ! -e $src ]]; then
+  git init -q "$src"
+  git -C "$src" remote add origin https://github.com/jtothebell/fake-08.git
+  git -C "$src" fetch --depth=1 origin "$revision"
+  git -C "$src" checkout -q --detach FETCH_HEAD
+fi
+src=$(cd "$src" && pwd -P)
+[[ $(git -C "$src" rev-parse HEAD) == "$revision" ]] || fail "wrong FAKE-08 revision at $src"
+[[ -z $(git -C "$src" status --porcelain --untracked-files=no) ]] || fail 'FAKE-08 or its submodule has modified sources'
+git -C "$src" submodule update --init --depth 1 -- libs/z8lua
+core=$src/platform/libretro
+work=$(mktemp -d "${TMPDIR:-/tmp}/phase8-fake08.XXXXXXXX")
+trap 'if [[ ${KEEP_WORK:-0} == 1 ]]; then printf "Artifacts: %s\n" "$work"; else rm -rf "$work"; fi' EXIT
+make -C "$core" -j"${JOBS:-4}" "${flags[@]}" >"$work/build.log" 2>&1 || { cat "$work/build.log" >&2; exit 1; }
+fixture=$root/tests/fixtures/game
+cc -std=c99 -Wall -Wextra -Werror -I"$core" "$fixture/replay.c" "$core/fake08_libretro.$ext" -o "$work/replay"
+cd "$work"
+# The macOS build records its bare filename as its dylib install name.
+ln -s "$core/fake08_libretro.$ext" .
+lua "$root/dist/phase8.lua" "$fixture/main.lua" -o game.lua
+python3 "$shrink" game.lua game.p8 --lint --count --minify-safe-only
+./replay "$PWD/game.p8" game
+# Paint the fixed-point fixture's results so the unmodified emulator, not
+# a host Lua shim, evaluates the packaged code and reports each verdict.
+{
+  printf '%s\n' 'local results = {}' 'local function printh(ok) add(results, ok) end' 'local function extcmd(_) end'
+  cat "$root/tests/fixtures/fixedpoint/main.lua"
+  printf '%s\n' 'function _draw() cls(0) for i=1,#results do pset(i,1,results[i] and 11 or 8) end end'
+} > probe.lua
+lua "$root/dist/phase8.lua" probe.lua -o probe.out.lua
+python3 "$shrink" probe.out.lua probe.p8 --lint --count --minify-safe-only
+./replay "$PWD/probe.p8" fixedpoint
+./replay "$src/carts/ld45.p8" upstream

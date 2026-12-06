@@ -1,0 +1,182 @@
+[tools]
+# The first version is the default. Use `mise exec lua@5.5.1 -- ...` for 5.5.
+lua = ["5.4.9", "5.5.1"]
+shellcheck = "0.11.0"
+python = "3.13.18"
+
+[tools."http:fennel"]
+version = "1.6.1"
+url = "https://fennel-lang.org/downloads/fennel-{{ version }}"
+checksum = "sha256:8d0c1e838c5604b42151ea8696a41251bebacf299273c3c5b3c99c0c5ad7d6d7"
+bin = "fennel"
+
+# Build only the executable from each upstream release. The archives include
+# their build dependencies. Keep the bundled compilers off the project's PATH.
+[tools."http:fnlfmt"]
+version = "0.4.0"
+url = "https://git.sr.ht/~technomancy/fnlfmt/archive/{{ version }}.tar.gz"
+checksum = "sha256:b9364b9e69aca6f7b272805a3338b599b1ff706ea881896960ab425f22b0800f"
+strip_components = 1
+bin_path = "bin"
+depends = ["lua"]
+postinstall = 'cd "$MISE_TOOL_INSTALL_PATH" && make fnlfmt && mkdir -p bin && cp fnlfmt bin/'
+
+[tools."http:fennel-ls"]
+version = "0.2.4"
+url = "https://git.sr.ht/~xerool/fennel-ls/archive/{{ version }}.tar.gz"
+checksum = "sha256:d50a48e2c65e84c87694cf7fd142ffcfc3a573567a1610a0b1accb97930ee2d5"
+strip_components = 1
+bin_path = "bin"
+depends = ["lua"]
+postinstall = 'cd "$MISE_TOOL_INSTALL_PATH" && make fennel-ls && mkdir -p bin && cp fennel-ls bin/'
+
+# Teal's CLI needs argparse. Keep its module path and interpreter private so
+# selecting Lua 5.5 for phase8 does not change how tl runs.
+[tools."http:lua-argparse"]
+version = "0.7.1"
+url = "https://raw.githubusercontent.com/luarocks/argparse/{{ version }}/src/argparse.lua"
+checksum = "sha256:640ce3afd284b3baa958648e80880845e28880a3eeb9e727dcbe8de92622772e"
+bin = "argparse.lua"
+
+[tools."http:tl"]
+version = "0.24.8"
+url = "https://codeload.github.com/teal-language/tl/tar.gz/refs/tags/v{{ version }}"
+checksum = "sha256:8d7a143fd67d71dca5dad132a0e1443be6c013c54de2884adf4f3ed3b2cef022"
+format = "tar.gz"
+strip_components = 1
+bin_path = "bin"
+depends = ["lua", "http:lua-argparse"]
+postinstall = '''
+set -eu
+lua54=$(mise where lua@5.4.9)/bin/lua
+cd "$MISE_TOOL_INSTALL_PATH"
+mkdir -p bin
+cp "$lua54" lua54
+cp "$(command -v argparse.lua)" argparse.lua
+cat > bin/tl <<'SH'
+#!/bin/sh
+root=$(dirname "$0")/..
+LUA_PATH_5_4="$root/?.lua;;" exec "$root/lua54" "$root/tl" "$@"
+SH
+chmod +x bin/tl
+'''
+
+# Install moonc and its native Lua modules in an isolated Lua 5.4 rock tree.
+[tools."http:moonscript"]
+version = "0.8.0-1"
+url = "https://luarocks.org/manifests/leafo/moonscript-{{ version }}.src.rock"
+checksum = "sha256:f28c82626cb50852e4808edf5632c1ded0a7314575ecd020c424f0c7c09e9dc6"
+bin_path = "rocks/bin"
+depends = ["lua"]
+postinstall = '''
+set -eu
+cd "$MISE_TOOL_INSTALL_PATH"
+lua54=$(mise where lua@5.4.9)
+install_rock() { "$lua54/luarocks/bin/luarocks" --lua-dir="$lua54" --tree="$PWD/rocks" install "$@"; }
+install_rock argparse 0.7.1-1
+install_rock lpeg 1.1.0-2
+install_rock luafilesystem 1.8.0-1
+mv rocks/bin/*.src.rock .
+install_rock ./*.src.rock
+'''
+
+[tools."http:shrinko8"]
+version = "c5e9977500f611742b933345b8224fb7be2ac382"
+url = "https://codeload.github.com/thisismypassport/shrinko8/tar.gz/{{ version }}"
+checksum = "sha256:760dc4449d8b3777e1644b4d7a7daacc09f54e7d387f6b3fd6b96f433ab5371c"
+format = "tar.gz"
+strip_components = 1
+bin_path = "bin"
+postinstall = 'cd "$MISE_TOOL_INSTALL_PATH" && chmod +x shrinko8.py && mkdir -p bin && ln -sf ../shrinko8.py bin/shrinko8.py'
+
+# PICO-8 is licensed separately. Build the portable fallback without readline
+# or Linux-only linker flags.
+[tools."http:z8lua"]
+version = "4a7089ea55556aef95a82a618d7bf19c1be1b568"
+url = "https://codeload.github.com/samhocevar/z8lua/tar.gz/{{ version }}"
+checksum = "sha256:eb111fcfa311df59ed63e01125019105546b607fc94bc9c45ed409a3ac9a337d"
+format = "tar.gz"
+strip_components = 1
+bin_path = "bin"
+postinstall = 'cd "$MISE_TOOL_INSTALL_PATH" && make z8lua MYCFLAGS= MYLDFLAGS= MYLIBS= && mkdir -p bin && cp z8lua bin/'
+
+[env]
+PHASE8_FAKE08_REVISION = "814991a2571ad3970e386cef48f3b148aa1c27b9"
+
+[vars]
+fnl_files = "src/*.fnl tests/run.fnl tests/unit/*.fnl tests/fixtures/*/*.fnl"
+bootstrap = "{ printf '%s\\n' '#!/usr/bin/env lua'; fennel --require-as-include --compile src/cli.fnl; }"
+
+[tasks.fmt]
+description = "Format Fennel sources, fixtures and tests"
+# fnlfmt may adjust blank lines on a second pass after wrapping a long line.
+run = "fnlfmt --fix {{vars.fnl_files}} && fnlfmt --fix {{vars.fnl_files}}"
+
+[tasks.fmt-check]
+description = "Check Fennel formatting without changing files"
+# fnlfmt 0.4's --check prints mismatches but does not reliably exit nonzero.
+run = '''
+set -eu
+tmp=$(mktemp); trap 'rm -f "$tmp"' EXIT
+for f in {{vars.fnl_files}}; do fnlfmt "$f" > "$tmp"; diff -u "$f" "$tmp"; done
+'''
+
+[tasks.lint]
+description = "Lint Fennel and shell code and reject unknown host globals"
+run = '''
+set -eu
+set -- {{vars.fnl_files}}
+fennel-ls --lint "$@"
+fennel --globals-only 'arg,assert,error,io,ipairs,load,math,os,pairs,pcall,print,rawset,require,setmetatable,string,table,tonumber,tostring,type' --compile "$@" >/dev/null
+shellcheck tests/*.sh mise-tasks/cart
+'''
+
+[tasks.test]
+description = "Run the unit suite"
+run = "fennel tests/run.fnl"
+
+[tasks.build]
+description = "Rebuild the standalone Lua compiler"
+run = '''
+set -eu
+mkdir -p dist
+tmp=$(mktemp dist/phase8.lua.XXXXXX); trap 'rm -f "$tmp"' EXIT
+{{vars.bootstrap}} > "$tmp"
+chmod 755 "$tmp" && mv "$tmp" dist/phase8.lua
+'''
+
+[tasks.check-dist]
+description = "Compare the shipped compiler with a fresh build"
+run = '''
+set -eu
+tmp=$(mktemp); trap 'rm -f "$tmp"' EXIT
+{{vars.bootstrap}} > "$tmp"
+cmp "$tmp" dist/phase8.lua || { echo 'Run mise run build to refresh dist/phase8.lua.' >&2; exit 1; }
+'''
+
+[tasks.check]
+description = "Check formatting, lint, unit tests and the shipped compiler"
+depends = ["fmt-check", "lint", "test", "check-dist"]
+
+[tasks.e2e]
+description = "Compile, lint, package and execute the frontend fixtures"
+run = "bash tests/e2e.sh"
+
+[tasks.fake08]
+description = "Replay a generated game and an upstream cart in FAKE-08"
+run = "bash tests/fake08.sh"
+
+[tasks.site]
+description = "Build the static landing page and its downloads in _site/"
+run = '''
+set -eu
+mkdir -p _site
+cp assets/lua_pico_8.png site/style.css dist/phase8.lua _site/
+mise-tasks/cart tests/fixtures/game/main.lua _site/beacon.p8
+lua site/render.lua > _site/index.html
+'''
+
+[tasks.serve]
+description = "Preview the landing page at http://127.0.0.1:8000"
+depends = ["site"]
+run = "python3 -m http.server 8000 --bind 127.0.0.1 --directory _site"
