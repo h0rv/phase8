@@ -32,7 +32,7 @@ The input filename selects the source dialect. The first form reads the `__lua__
 
 ## Project builds
 
-`phase8 build` reads `phase8.ini` in the current directory and saves a code-only text cartridge. `phase8 run` does the same build, then opens the saved cartridge. `phase8 run FILE` uses a temporary cartridge instead and does not read the project file.
+`phase8 build` reads `phase8.lua` in the current directory and saves a code-only text cartridge. `phase8 run` does the same build, then opens the saved cartridge. `phase8 run FILE` uses a temporary cartridge instead and does not read the project file.
 
 | Project setting | Meaning |
 | --- | --- |
@@ -41,7 +41,7 @@ The input filename selects the source dialect. The first form reads the `__lua__
 | `processor` | `none` (default), the `shrinko8` preset, or an executable that takes input and output Lua paths. |
 | `stats` | Set `true` to report physical lines in the entry and token counts for generated and processed PICO-8 Lua. Defaults to `false`. |
 
-Use plain `key=value` lines. Paths can contain spaces without quotes. Stats and the shrinko8 preset require uv. A failed processor stops the build before the output cartridge is replaced.
+Return a Lua table, for example `return { entry = "main.fnl", stats = true }`. Use strings for paths and processor names, and a boolean for `stats`. The configuration has no global functions such as `require` or `os.execute`. Use a processor executable for build steps. Stats and the shrinko8 preset require uv. A failed processor stops the build before the output cartridge is replaced.
 
 ## Standard Lua source syntax
 

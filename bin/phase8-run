@@ -3,35 +3,44 @@
 set -euo pipefail
 usage() { echo 'Usage: phase8-run <entry> | phase8-run --project build|run'; }
 die() { echo "phase8-run: $*" >&2; exit 1; }
-trim() {
-  local s=$1
-  s=${s#"${s%%[![:space:]]*}"}
-  printf '%s' "${s%"${s##*[![:space:]]}"}"
-}
 read_project() {
-  local file=$PWD/phase8.ini line key value seen=' ' n=0
-  [[ -f $file ]] || die 'no phase8.ini in the current directory'
-  while IFS= read -r line || [[ -n $line ]]; do
-    n=$((n+1))
-    line=$(trim "$line")
-    case $line in ''|'#'*|';'*) continue ;; esac
-    [[ $line == *=* ]] || die "phase8.ini:$n: expected key=value"
-    key=$(trim "${line%%=*}"); value=$(trim "${line#*=}")
-    case $key in entry|output|processor|stats) ;; *) die "phase8.ini:$n: unknown key '$key'" ;; esac
-    [[ $seen != *" $key "* ]] || die "phase8.ini:$n: duplicate key '$key'"
-    seen+="$key "
-    [[ -n $value ]] || die "phase8.ini:$n: empty $key"
-    case $key in
-      entry) entry=$value ;;
-      output) output=$value ;;
-      processor) processor=$value ;;
-      stats) case $value in true|false) stats=$value ;; *) die 'stats must be true or false' ;; esac ;;
-    esac
-  done < "$file"
-  [[ -n $entry ]] || die 'phase8.ini: entry is required'
+  local file=$PWD/phase8.lua
+  [[ -f $file ]] || die 'no phase8.lua in the current directory'
+  # Use a file rather than process substitution so a Lua error stops the build.
+  lua -E - > "$work/config" <<'LUA'
+local function fail(message)
+  io.stderr:write('phase8-run: phase8.lua: ', message, '\n')
+  os.exit(1)
+end
+local chunk, err = loadfile('phase8.lua', 't', {})
+if not chunk then fail(err) end
+debug.sethook(function() fail('instruction limit exceeded') end, '', 100000)
+local ok, config = pcall(chunk)
+debug.sethook()
+if not ok then fail(tostring(config)) end
+if type(config) ~= 'table' then fail('expected a table') end
+local types = { entry = 'string', output = 'string', processor = 'string', stats = 'boolean' }
+for key, value in pairs(config) do
+  if not types[key] then fail('unknown key: ' .. tostring(key)) end
+  if type(value) ~= types[key] then fail(key .. ' must be a ' .. types[key]) end
+  if type(value) == 'string' and (value == '' or value:find('\0', 1, true)) then
+    fail(key .. ' must be nonempty and contain no NUL')
+  end
+end
+if not config.entry then fail('entry is required') end
+assert(io.write(config.entry, '\0', config.output or 'game.p8', '\0',
+                config.processor or 'none', '\0', tostring(config.stats or false), '\0'))
+assert(io.flush())
+LUA
+  {
+    IFS= read -r -d '' entry
+    IFS= read -r -d '' output
+    IFS= read -r -d '' processor
+    IFS= read -r -d '' stats
+  } < "$work/config"
   [[ $output == *.p8 ]] || die 'output must end in .p8'
   [[ $output == /* ]] || output=$PWD/$output
-  [[ ! $output -ef $entry && ! $output -ef $file ]] || die 'output would overwrite the entry or phase8.ini'
+  [[ ! $output -ef $entry && ! $output -ef $file ]] || die 'output would overwrite the entry or phase8.lua'
   [[ ! -e $output || -f $output ]] || die 'output is not a regular file'
 }
 select_player() {
@@ -46,7 +55,7 @@ select_player() {
 }
 compile_entry() {
   local project name lua=$work/main.lua
-  project=$(dirname "$entry"); name=${entry##*/}
+  project=${entry%/*}; project=${project:-/}; name=${entry##*/}
   if [[ $entry == *.[pP][iI][cC][oO].[lL][uU][aA] ]]; then
     native=true
     cp "$entry" "$generated"
@@ -82,19 +91,19 @@ if [[ ${1:-} == --help ]]; then usage; exit 0; fi
 if [[ ${1:-} == --project ]]; then
   [[ $# == 2 && ( $2 == build || $2 == run ) ]] || { usage >&2; exit 2; }
   mode=$2
-  read_project
 else
   [[ $# == 1 ]] || { usage >&2; exit 2; }
   entry=$1
 fi
-[[ $entry == /* ]] || entry=$PWD/$entry
-[[ -f $entry ]] || die "entry not found: $entry"
-if [[ $mode == explicit ]]; then select_player; fi
 work=$(mktemp -d)
 staged=
 cleanup() { rm -rf "$work"; if [[ -n $staged ]]; then rm -f "$staged"; fi; }
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
+if [[ $mode != explicit ]]; then read_project; fi
+[[ $entry == /* ]] || entry=$PWD/$entry
+[[ -f $entry ]] || die "entry not found: $entry"
+if [[ $mode == explicit ]]; then select_player; fi
 generated=$work/generated.lua
 processed=$work/processed.lua
 native=false
@@ -110,8 +119,9 @@ fi
 case $processor in
   none) processed=$generated ;;
   shrinko8) shrinko8 --lint --minify-safe-only "$generated" "$processed" ;;
-  *) program=$(type -P -- "$processor") || die "processor executable not found: $processor"
-     "$program" "$generated" "$processed" ;;
+  *) # Keep trailing newlines in executable names across command substitution.
+     program=$(type -P -- "$processor" && printf .) || die "processor executable not found: $processor"
+     "${program%$'\n.'}" "$generated" "$processed" ;;
 esac
 [[ -f $processed ]] || die 'processor did not produce an output file'
 if [[ $stats == true ]]; then report_lua processed "$processed"; fi

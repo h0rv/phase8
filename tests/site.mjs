@@ -114,6 +114,9 @@ for (const [file, { root }] of docs) {
     checkLink(file, image.href);
   }
 }
+const packaging = docs.get('package.html');
+const config = read(new URL('../site/snippets/phase8.lua', import.meta.url));
+assert(packaging && tags(packaging.root, 'pre').some(pre => text(pre) === config), 'package.html: missing verbatim phase8.lua');
 const ball = docs.get('ball.html');
 assert(ball, 'missing ball.html');
 const languages = ['lua', 'teal', 'fennel', 'moonscript', 'yuescript', 'typescript', 'luau'];

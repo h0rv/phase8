@@ -36,7 +36,9 @@ SHRINK=$root/scripts/shrinko8
 # blank lines. Fennel and math.floor make both compiler stages observable.
 entry='game src/main game.fnl'
 for ((i=1; i<=23; i++)); do printf '(printh (math.floor (+ (time)\n%s)))\n' "$i"; done > "$entry"
-cart='build dir/final game.p8'
+# This path must remain literal throughout the build.
+# shellcheck disable=SC2016
+cart='build dir/final $(touch INJECTED) game.p8'
 processor='my tools/post process'
 cat > "$processor" <<'SH'
 #!/usr/bin/env bash
@@ -59,7 +61,9 @@ grep -Fq "$PLAYER_MARKER" "$1"
 SH
 ln -s "$SHRINK" "$work/tools/shrinko8"
 chmod +x "$processor" "$work/tools/test player"
-config() { printf '%s\n' "entry=$entry" "$@" > phase8.ini; }
+config() { printf '%s\n' 'return {' "  entry = [[$entry]]," "$@" '}' > phase8.lua; }
+output_field="  output = [[$cart]],"
+processor_field="  processor = [[./$processor]],"
 assert_events() { printf '%s\n' "$@" | diff -u - "$TRACE"; }
 : > "$TRACE"
 export PHASE8_PLAYER="$work/no such player"
@@ -70,7 +74,7 @@ grep -q 'flr' game.p8 || fail 'default cart was not translated'
 [[ ! -s $TRACE ]] || fail 'default build invoked a processor or player'
 
 export PHASE8_PLAYER="$work/tools/test player" EXPECTED_CART="$PROJECT/$cart" PLAYER_MARKER='post processed'
-config "output=$cart" "processor=./$processor" stats=false
+config "$output_field" "$processor_field" '  stats = false,'
 printf 'old\n' > "$cart"
 phase8 run > "$work/quiet" 2>&1 || { cat "$work/quiet" >&2; fail 'project run'; }
 assert_events process launch
@@ -82,7 +86,7 @@ tokens() {
   "$SHRINK" "$1" --input-count --parsable-count --no-count-compress |
     awk -F: '$1=="count" && $2=="input" && $3=="tokens" && $4~/^[0-9]+$/ {n++; value=$4} END {if(n!=1) exit 1; print value}'
 }
-config "output=$cart" "processor=./$processor" stats=true
+config "$output_field" "$processor_field" '  stats = true,'
 phase8 build > "$work/stats" 2>&1 || { cat "$work/stats" >&2; fail 'stats build'; }
 before=$(tokens "$SNAPSHOT"); after=$(tokens "$cart")
 [[ $before != "$after" && $before != 46 && $after != 46 ]] || fail 'stats fixture must yield distinct counts'
@@ -94,7 +98,7 @@ for log in "$work/default" "$work/quiet"; do
      grep -Eq '(^|[^[:alnum:]_])46([^[:alnum:]_]|$)' "$log"; then fail 'disabled stats reported statistics'; fi
 done
 : > "$TRACE"
-config "output=$cart" processor=shrinko8
+config "$output_field" '  processor = "shrinko8",'
 phase8 build
 grep -qx '__lua__' "$cart" || fail 'shrinko8 did not build a cart'
 if cmp -s game.p8 "$cart"; then fail 'shrinko8 left compressible code unchanged'; fi
@@ -106,26 +110,28 @@ reject_run() {
   if grep -qx launch "$TRACE"; then fail 'launched player after failure'; fi
 }
 : > "$TRACE"
-config "output=$cart" "processor=./$processor"
+config "$output_field" "$processor_field"
 BREAK_PROCESSOR=1 reject_run
 assert_events process
 : > "$TRACE"
-rm phase8.ini
+rm phase8.lua
 reject_run
-config "output=$cart" processor=none stats=maybe
+config "$output_field" '  stats = "false",'
 reject_run
-config "output=$cart" unknown=true
+config "$output_field" '  processor = false,'
 reject_run
-config "output=$cart" stats=false stats=true
+config "$output_field" '  unknown = true,'
 reject_run
-printf '%s\n' "output=$cart" processor=none > phase8.ini
+printf '%s\n' 'return {' "$output_field" '}' > phase8.lua # missing entry
 reject_run
-config "output=$cart" 'not an assignment'
+config "$output_field" '  stats = ,'
 reject_run
-# shellcheck disable=SC2016 # Deliberately literal command substitution.
-config "output=$cart" 'processor=$(touch INJECTED)'
+printf '%s\n' 'return "not a table"' > phase8.lua
 reject_run
-[[ ! -e INJECTED ]] || fail 'INI was interpreted as shell code'
+[[ ! -e INJECTED ]] || fail 'a path was interpreted as shell code'
+printf '%s\n' 'os.execute("touch INJECTED")' "return { entry = [[$entry]], $output_field }" > phase8.lua
+reject_run
+[[ ! -e INJECTED ]] || fail 'project config executed a shell command'
 
 # An explicit entry ignores even a broken project config and uses its own cart.
 unset EXPECTED_CART

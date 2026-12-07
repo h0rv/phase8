@@ -34,13 +34,14 @@ This extracts the cartridge’s Lua section and translates PICO-8 syntax. It kee
 
 ## Build a project
 
-Save this as `phase8.ini` in the game directory:
+Save this as `phase8.lua` in the game directory:
 
-```ini
-entry=main.fnl
-output=game.p8
-processor=shrinko8
-stats=true
+```lua
+return {
+  entry = "main.fnl",
+  processor = "shrinko8",
+  stats = true,
+}
 ```
 
 `phase8 build` writes the cartridge. `phase8 run` builds and opens it. Only `entry` is required. See [Package a cartridge](https://horv.co/phase8/package.html) for defaults, tool setup and custom processors.
