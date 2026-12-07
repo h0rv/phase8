@@ -8,7 +8,7 @@ Phase8 translates syntax and the library calls listed in the [spec](SPEC.md). It
 
 ## Numbers
 
-PICO-8 uses signed 16.16 fixed point numbers. The smallest positive step is `1/65536`. On the pinned z8lua runtime, `32767 + 1` wraps to `-32768`, `1 >> 1` is `0.5`, and `-2 >> 1` is `-1`. Use `x // 2` in the source when you want floor division rather than a bit shift. Warnings about out-of-range literals do not detect overflow in later computations.
+PICO-8 uses signed 16.16 fixed point numbers. The smallest positive step is `1/65536`. On the pinned z8lua runtime, `32767 + 1` wraps to `-32768`, `1 >> 1` is `0.5`, and `-2 >> 1` is `-1`. Use `x // 2` in the source when you want floor division rather than a bit shift. phase8 warns for `32767 + 1`, but not when the same values come from variables. To cap an integer score, check `score < 32767` before incrementing it.
 
 The [fixed point tests](../tests/fixtures/fixedpoint/main.lua) check these results in a packaged cartridge running in FAKE-08. The [operator comparison](../tests/fixtures/operators/main.lua) uses standard Lua as an independent reference only for values and operations where the two number models agree.
 

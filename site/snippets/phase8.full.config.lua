@@ -36,7 +36,7 @@ return {
 
   -- Executable overrides
   tools = {
-    -- shrinko8 = "./shrinko8",
+    -- shrinko8 = "shrinko8",
     -- player = "./play",
 
     -- Language compilers

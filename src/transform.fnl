@@ -129,6 +129,30 @@
 
   (fn bare [n] (if (= n.tag :paren) (bare n.expr) n))
 
+  ;; Read original decimal integers only. Leave hex, fractions and nested
+  ;; arithmetic alone; the literal checker handles out-of-range operands.
+
+  (fn pico-integer [operand]
+    (local outer (bare operand))
+    (local negative? (and (= outer.tag :unary) (= outer.op "-")))
+    (local n (if negative? (bare outer.right) outer))
+    (when (= n.tag :number)
+      (local text (. tokens n.first :text))
+      (when (text:match "^%d+$")
+        (local v (tonumber text))
+        (when (<= v (if negative? 32768 32767)) (if negative? (- v) v)))))
+
+  (fn check-arithmetic [n]
+    (when (or (= n.op "+") (= n.op "-") (= n.op "*"))
+      (let [a (pico-integer n.left)
+            b (and a (pico-integer n.right))]
+        (when b
+          (local result (case n.op "+" (+ a b) "-" (- a b) "*" (* a b)))
+          (when (or (< result -32768) (>= result 32768))
+            (ctx.warn (. tokens n.operator)
+                      (string.format "%d %s %d = %d overflows PICO-8's 16.16 range; rescale the operands to avoid wraparound"
+                                     a n.op b result)))))))
+
   ;; Replace only the callee so that Lua still evaluates the original arguments
   ;; exactly once, in order. Delimit generated parenthesized call statements.
 
@@ -246,6 +270,7 @@
                  (expr e.value scope))
                nil)
       :binary (do
+                (check-arithmetic n)
                 (expr n.left scope)
                 (expr n.right scope)
                 (case n.op "//" (put n.operator "\\") "~" (put n.operator "^^"))

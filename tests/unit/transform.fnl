@@ -91,6 +91,36 @@
     (local [t msg] (. warnings i))
     (assert (and (= t.file :test.lua) (= t.line 1) (= t.col col)
                  (msg:find word 1 true)) msg))
+  (each [_ [source col result] (ipairs [["32767+1" 6 32768]
+                                        ["-32768-1" 7 -32769]
+                                        ["(-32768)*(-1)" 9 32768]
+                                        ["-(200)*(200)" 7 -40000]])]
+    (local input (.. "return\n" source))
+    (local (out ws) (lower input))
+    (assert (= out input) out)
+    (assert (= 1 (length ws)) source)
+    (local [t msg] (. ws 1))
+    (assert (and (= t.file :test.lua) (= t.line 2) (= t.col col)
+                 (msg:find (tostring result) 1 true) (msg:find "16.16" 1 true)
+                 (msg:find "rescale" 1 true)) msg))
+  (each [_ source (ipairs ["32766+1"
+                           "-32767-1"
+                           "-32768*1"
+                           "32767+-32768"
+                           "-32768-(-32768)"
+                           "32767*0"
+                           "x+32767"
+                           "-32768*x"
+                           "(128+128)*256"
+                           "0x7fff+1"
+                           "32767.5+1"
+                           "32767/1"])]
+    (local (_ ws) (lower (.. "return " source)))
+    (assert (= 0 (length ws)) source))
+  (each [_ source (ipairs ["32768+1" "1*(-32769)"])]
+    (local (_ ws) (lower (.. "return " source)))
+    (assert (= 1 (length ws)) source)
+    (assert (string.find (. ws 1 2) "numeric literal" 1 true) source))
   (var used 0)
   (assert (= "return _concat"
              (lower "return table.concat"
