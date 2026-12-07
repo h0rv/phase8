@@ -33,13 +33,34 @@ local function read(path) return (raw(path):gsub('%s+$','')) end
 local function write(path,text)
   local f = assert(io.open(out .. '/' .. path,'wb')); assert(f:write(text)); assert(f:close())
 end
-local keywords = {integer='type',number='type',void='type'}
-for w in ('function local end fn global var set export if when or then let'):gmatch('%S+') do keywords[w] = 'kw' end
+local keywords = {}
+for w in ('integer number void string boolean any unknown nil true false'):gmatch('%S+') do keywords[w] = 'type' end
+for w in ('function local end fn global var set export if when or then let return declare type class record interface const extends else elseif'):gmatch('%S+') do keywords[w] = 'kw' end
 local function code(s) return '<pre><code>' .. s .. '</code></pre>' end
-local function source(s)
-  return code((escape(s):gsub('[%w_]+', function(w)
-    if keywords[w] then return '<span class="' .. keywords[w] .. '">' .. w .. '</span>' end
-  end)))
+local function source(s, filename)
+  local ts = filename and filename:match('%.ts$')
+  local fnl = filename and filename:match('%.fnl$')
+  local parts, i = {}, 1
+  while i <= #s do
+    local c, pair = s:sub(i,i), s:sub(i,i+1)
+    local token, class
+    if (ts and pair=='//') or (fnl and c==';') or (not ts and not fnl and pair=='--') then
+      token, class = s:match('^[^\n]+',i), 'comment'
+    elseif c=='"' or c=="'" then
+      local j = i+1
+      while j<=#s and s:sub(j,j)~=c do j = j + (s:sub(j,j)=='\\' and 2 or 1) end
+      token, class = s:sub(i,j), 'str'
+    elseif fnl and c==':' then
+      token, class = s:match('^:[%w_%-]+',i) or c, 'type'
+    elseif c:match('[%a_]') then
+      token = s:match('^[%w_]+',i); class = keywords[token]
+    elseif c:match('%d') then
+      token, class = s:match('^[%d%.]+',i), 'literal'
+    else token = c end
+    parts[#parts+1] = class and ('<span class="' .. class .. '">' .. escape(token) .. '</span>') or escape(token)
+    i = i+#token
+  end
+  return code(table.concat(parts))
 end
 local function shell(s)
   return code(('\n' .. escape(s)):gsub('\n([%w_.]+)', '\n<span class="cmd">%1</span>'):sub(2))
@@ -63,6 +84,9 @@ local function json(s)
   return code(table.concat(parts))
 end
 local function figure(name,content) return '<figure><figcaption>' .. name .. '</figcaption>' .. content .. '</figure>' end
+local function fold(name, content)
+  return '<details class="file-fold"><summary><code>' .. name .. '</code><span class="show-code">Show code</span><span class="hide-code">Hide code</span></summary>' .. content .. '</details>'
+end
 local function nav(current)
   local links = {}
   for _,topic in ipairs(topics) do
@@ -105,7 +129,7 @@ local function page(id,title,body)
     '<main id="content"><h1>',title,'</h1>',body,sequence(id),'</main></div></body></html>\n'}))
 end
 require('site.guides')(page,source,shell,figure,raw,previews)
-require('site.languages')(page,read,code,source,shell,json,escape,out,choices)
+require('site.languages')(page,read,code,source,shell,json,escape,out,choices,figure,fold)
 local tabs, panels = {}, {}
 for _,g in ipairs(choices) do
   local id,name,file,website = table.unpack(g)
@@ -119,9 +143,9 @@ for _,g in ipairs(choices) do
   if id=='pico8' then
     content = source(assert(text:match('\n__lua__\n(.+)$'))) .. '<p>Native cartridge: ' .. count .. '. Press Ctrl+R in the PICO-8 editor to run.</p>'
   else
-    content = figure(file,source(text)) .. shell('phase8 run ' .. file) .. '<p><a href="guide-' .. id .. '.html">' .. name .. ' setup and console API</a></p>'
+    content = figure(file,source(text,file)) .. shell('phase8 run ' .. file) .. '<p><a href="guide-' .. id .. '.html">' .. name .. ' setup and console API</a></p>'
     if id=='typescript' then content = content .. '<p>TypeScriptToLua emits the script variables <code>x</code> and <code>dx</code> as globals. The Lua version declares them local, which accounts for part of the difference in token count.</p>' end
-    content = content .. '<details><summary>game.pico.lua (' .. count .. ')</summary>' .. source(raw(previews .. '/' .. id .. '.lua')) .. '</details>'
+    content = content .. fold('game.pico.lua (' .. count .. ')',source(raw(previews .. '/' .. id .. '.lua')))
   end
   panels[#panels+1] = '<section class="language" id="' .. id .. '"><h2><a href="' .. website .. '">' .. name .. '</a></h2>' .. content .. '</section>'
 end
