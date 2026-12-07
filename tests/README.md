@@ -25,4 +25,4 @@ The [FAKE-08 replay](fake08.md) tests a packaged cart with console input and ren
 
 ## Inspect a failing fixture
 
-Run `KEEP_WORK=1 mise run e2e` to retain the temporary directory and print its path. To prepare just the frontend inputs, run `KEEP_WORK=1 mise exec -- bash tests/e2e.sh --fixtures-only`. To test a different tool build, set `TL`, `FENNEL`, `MOONC`, `LUA`, `PYTHON` or `SHRINKO8` to its absolute path.
+Run `KEEP_WORK=1 mise run e2e` to retain the temporary directory and print its path. To prepare just the frontend inputs, run `KEEP_WORK=1 mise exec -- bash tests/e2e.sh --fixtures-only`. To test a different tool build, set `TL`, `FENNEL`, `MOONC` or `LUA` to its absolute path.

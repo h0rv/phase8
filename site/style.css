@@ -41,9 +41,15 @@ nav [aria-current="page"] { color: #f5cf89; font-weight: 650; }
   nav a { padding: .15rem 0; }
 }
 caption, figcaption { color: #bbb7c5; font: .88rem/1.5 system-ui, sans-serif; }
-pre { background: #222230; padding: 1rem; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .9rem; line-height: 1.55; }
+pre { position: relative; background: #222230; padding: 1rem; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .9rem; line-height: 1.55; }
 figure { margin: 1rem 0; }
 figure pre { margin-top: .3rem; }
+.json-key { color: #99d6ce; }
+.json-string { color: #f5cf89; }
+.json-literal { color: #e9adc7; }
+.copy-code { position: absolute; top: .35rem; right: .35rem; opacity: 0; pointer-events: none; background: #353544; color: #eeeaf0; border: 0; padding: .25rem .55rem; font: .8rem system-ui, sans-serif; cursor: pointer; }
+pre:hover .copy-code, pre:focus-within .copy-code { opacity: 1; pointer-events: auto; }
+@media (hover: none) { .copy-code { opacity: 1; pointer-events: auto; } }
 .kw { color: #e9adc7; }
 .type, .cmd { color: #99d6ce; }
 table { width: 100%; border-collapse: collapse; font-size: .94rem; font-variant-numeric: tabular-nums; }

@@ -9,10 +9,8 @@ case $(uname -s) in
   Linux) ext=so; flags=(platform=unix) ;;
   *) fail 'this build supports native macOS and Linux' ;;
 esac
-for tool in cc c++ git make lua python3; do command -v "$tool" >/dev/null || fail "missing $tool"; done
-shrink=${SHRINKO8:-$(command -v shrinko8.py || true)}
-[[ -f $shrink ]] || fail 'run this script with mise exec, or set SHRINKO8 to shrinko8.py'
-shrink=$(cd "$(dirname "$shrink")" && pwd)/$(basename "$shrink")
+for tool in cc c++ git make lua uvx; do command -v "$tool" >/dev/null || fail "missing $tool"; done
+shrink=$root/scripts/shrinko8
 if [[ ! -e $src ]]; then
   git init -q "$src"
   git -C "$src" remote add origin https://github.com/jtothebell/fake-08.git
@@ -33,7 +31,7 @@ cd "$work"
 # The macOS build records its bare filename as its dylib install name.
 ln -s "$core/fake08_libretro.$ext" .
 lua "$root/dist/phase8.lua" "$fixture/main.lua" -o game.lua
-python3 "$shrink" game.lua game.p8 --lint --count --minify-safe-only
+"$shrink" game.lua game.p8 --lint --count --minify-safe-only
 ./replay "$PWD/game.p8" game
 # Paint the fixed-point fixture's results so the unmodified emulator, not
 # a host Lua shim, evaluates the packaged code and reports each verdict.
@@ -43,7 +41,7 @@ python3 "$shrink" game.lua game.p8 --lint --count --minify-safe-only
   printf '%s\n' 'function _draw() cls(0) for i=1,#results do pset(i,1,results[i] and 11 or 8) end end'
 } > probe.lua
 lua "$root/dist/phase8.lua" probe.lua -o probe.out.lua
-python3 "$shrink" probe.out.lua probe.p8 --lint --count --minify-safe-only
+"$shrink" probe.out.lua probe.p8 --lint --count --minify-safe-only
 ./replay "$PWD/probe.p8" fixedpoint
 ./replay "$src/carts/ld45.p8" upstream
 ./replay "$root/examples/pico8/ball.p8" ball
@@ -87,6 +85,7 @@ printf '#!/bin/sh\nexit 74\n' > "$work/rocks/bin/FAKE08"
 chmod +x "$work/rocks/bin/FAKE08"
 phase8 run "player's ball.lua"
 FAKE08="$work/test-fake08" phase8 run "player's ball.lua"
+PHASE8_PLAYER="$work/test-fake08" PICO8=/invalid FAKE08=/invalid phase8 run "player's ball.lua"
 rm "$work/rocks/bin/pico8" "$work/rocks/bin/FAKE08"
 ln -s "$work/test-fake08" "$work/rocks/bin/FAKE08"
 if ! command -v pico8 >/dev/null; then phase8 run "player's ball.lua"; fi

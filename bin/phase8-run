@@ -4,7 +4,8 @@ set -euo pipefail
 usage() { echo 'Usage: phase8-run <main.lua|main.tl|main.fnl|main.moon|main.yue|main.luau|main.ts>' >&2; }
 if [[ ${1:-} == --help ]]; then usage; exit 0; fi
 if [[ $# != 1 || ! -f $1 ]]; then usage; exit 2; fi
-if [[ -n ${PICO8:-} ]]; then console=("$PICO8" -run)
+if [[ -n ${PHASE8_PLAYER:-} ]]; then console=("$PHASE8_PLAYER")
+elif [[ -n ${PICO8:-} ]]; then console=("$PICO8" -run)
 elif [[ -n ${FAKE08:-} ]]; then console=("$FAKE08")
 elif command -v pico8 >/dev/null; then console=(pico8 -run)
 elif command -v FAKE08 >/dev/null; then console=(FAKE08)

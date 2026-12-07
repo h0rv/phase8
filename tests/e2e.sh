@@ -9,7 +9,7 @@ trap 'if [[ ${KEEP_WORK:-0} == 1 ]]; then printf "Artifacts: %s\n" "$work"; else
 fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 mode=${1:-all}
 [[ $mode == all || $mode == --fixtures-only ]] || fail "usage: $0 [--fixtures-only]"
-fennel=${FENNEL:-fennel}; lua=${LUA:-lua}; tl=${TL:-tl}; python=${PYTHON:-python3}
+fennel=${FENNEL:-fennel}; lua=${LUA:-lua}; tl=${TL:-tl}
 moonc=${MOONC:-moonc}
 for tool in "$fennel" "$tl" "$moonc"; do command -v "$tool" >/dev/null || fail "missing $tool"; done
 names=(teal fennel moon runtime stress golden operators fixedpoint)
@@ -40,13 +40,12 @@ done
 printf 'function _init() print(m1+m2+m3+m4) end\n' >> "$work/input/stress/main.lua"
 printf 'Prepared fixtures: %s\n' "${names[*]}"
 [[ $mode != --fixtures-only ]] || exit 0
-shrink=${SHRINKO8:-$(command -v shrinko8.py || true)}
-[[ -f $shrink ]] || fail 'set SHRINKO8 to the path of shrinko8.py'
+shrink=$root/scripts/shrinko8
 [[ -f src/cli.fnl ]] || fail 'missing src/cli.fnl'
-for tool in "$lua" "$python" z8lua; do command -v "$tool" >/dev/null || fail "missing $tool"; done
+for tool in "$lua" uvx z8lua; do command -v "$tool" >/dev/null || fail "missing $tool"; done
 package() {
   local log=$3 count
-  "$python" "$shrink" "$1" "$2" --lint --count --minify-safe-only --parsable-count > "$log" || { cat "$log" >&2; return 1; }
+  "$shrink" "$1" "$2" --lint --count --minify-safe-only --parsable-count > "$log" || { cat "$log" >&2; return 1; }
   count=$(awk -F: '$1=="count" && $3=="tokens" && $5==8192 {print $4}' "$log")
   [[ $count =~ ^[0-9]+$ && $count -gt 0 && $count -lt 4096 && -s $2 ]] || fail "bad cart or token count: $2 ($count)"
   printf '%s: %s tokens\n' "$2" "$count"
@@ -101,7 +100,7 @@ done
 # Run every guide's cartridge for two complete trips across the screen.
 for entry in examples/*/main.*; do
   "$root/mise-tasks/cart" "$entry" "$work/ball.p8"
-  "$python" "$shrink" "$work/ball.p8" "$work/ball.lua"
+  "$shrink" "$work/ball.p8" "$work/ball.lua"
   env -i PATH="$PATH" LC_ALL=C z8lua "$fixtures/ball-driver.lua" "$work/ball.lua"
 done
 printf 'Tiers 2 to 5 and the language examples passed.\n'

@@ -26,13 +26,13 @@ Phase8 includes the modules your game imports by name. Add another module direct
 
 ## Count and package with shrinko8
 
-Phase8 leaves its output unminified. A `.p8` cartridge is the file you open in PICO-8. To build one with the separate [shrinko8](https://github.com/thisismypassport/shrinko8) tool:
+Phase8 leaves its output unminified. A `.p8` cartridge is the file you open in PICO-8. With [uv](https://docs.astral.sh/uv/) installed, run [shrinko8](https://github.com/thisismypassport/shrinko8) to build the cartridge:
 
 ```sh
-shrinko8.py game.pico.lua game.p8 --lint --minify-safe-only --input-count --count
+uvx --from shrinko==1.2.7.6 shrinko8 game.pico.lua game.p8 --lint --minify-safe-only --input-count --count
 ```
 
-Compare the input and output counts against PICO-8’s 8,192-token limit. To inspect code size without changing the file, run `shrinko8.py game.pico.lua --count`.
+Compare the input and output counts against PICO-8’s 8,192-token limit. To inspect code size without changing the file, omit the output file and use `--count`.
 
 ## Run a game
 
@@ -42,7 +42,7 @@ Choose a language in the [bouncing ball example](https://horv.co/phase8/ball.htm
 phase8 run main.tl
 ```
 
-Put `FAKE08` or `pico8` on your PATH, or set `FAKE08` or `PICO8` to the player executable. The runner opens a temporary cartridge. Close the player, edit the source and repeat the command to try the change. For a game written in standard Lua, you do not need a frontend compiler.
+Put `FAKE08` or `pico8` on your PATH, or set `FAKE08` or `PICO8` to the player executable. To use another player, set `PHASE8_PLAYER` to an executable that accepts one cartridge path. The runner opens a temporary cartridge. Close the player, edit the source and repeat the command to try the change. For a game written in standard Lua, you do not need a frontend compiler.
 
 ## Develop phase8
 
