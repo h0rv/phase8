@@ -52,8 +52,8 @@ io.write([[<!doctype html>
 <p>The input can be handwritten or generated. For example, you can type-check a game with <a href="https://github.com/h0rv/phase8/tree/main/tests/fixtures/teal">Teal</a>, then pass its Lua output to phase8. The <a href="https://github.com/h0rv/phase8/tree/main/tests/fixtures/fennel">Fennel</a> and <a href="https://github.com/h0rv/phase8/tree/main/tests/fixtures/moon">MoonScript</a> examples work the same way.</p>
 
 <section><h2>Install and run</h2>
-<p>Install the CLI with LuaRocks for Lua 5.4 or 5.5:</p>
-<pre><code>]], shell([[luarocks install https://raw.githubusercontent.com/h0rv/phase8/main/phase8-scm-1.rockspec
+<p>Download the <a href="phase8-scm-1.all.rock" download>LuaRocks package</a> for Lua 5.4 or 5.5. Install it, then compile your entry file:</p>
+<pre><code>]], shell([[luarocks install ./phase8-scm-1.all.rock
 phase8 main.lua -o game.pico.lua]]), [[</code></pre>
 <p>Start with the file that defines your console hooks. Phase8 resolves <code>require("game.physics")</code> to <code>game/physics.lua</code> or <code>game/physics/init.lua</code> relative to that file. Add another module directory with <code>--path DIR</code>.</p>
 </section>

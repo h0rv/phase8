@@ -6,10 +6,10 @@ Phase8 is a CLI that translates standard Lua to PICO-8 Lua. It resolves static `
 
 ## Install and run
 
-Install from the project rockspec with LuaRocks for Lua 5.4 or 5.5:
+Install the CLI from this checkout with LuaRocks for Lua 5.4 or 5.5:
 
 ```sh
-luarocks install https://raw.githubusercontent.com/h0rv/phase8/main/phase8-scm-1.rockspec
+luarocks make phase8-scm-1.rockspec
 phase8 main.lua -o game.pico.lua
 ```
 

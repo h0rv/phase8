@@ -173,6 +173,8 @@ set -eu
 mkdir -p _site
 cp assets/lua_pico_8.png assets/phase8-lockup.png site/style.css dist/phase8.lua _site/
 stats=$(mktemp -d); trap 'rm -rf "$stats"' EXIT
+luarocks make --tree="$stats/rocks" phase8-scm-1.rockspec
+(cd _site && luarocks pack --tree="$stats/rocks" phase8)
 lua dist/phase8.lua tests/fixtures/game/main.lua -o _site/beacon.lua
 shrinko8.py _site/beacon.lua --count --parsable-count > "$stats/before"
 shrinko8.py _site/beacon.lua _site/beacon.p8 --lint --minify-safe-only --count --parsable-count > "$stats/after"
