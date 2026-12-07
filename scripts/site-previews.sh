@@ -12,6 +12,7 @@ count_tokens() {
     }
 }
 
+lua "$root/dist/phase8.lua" "$root/site/snippets/floor.lua" -o "$out/floor.pico.lua"
 for entry in lua/main.lua fennel/main.fnl teal/main.tl moonscript/main.moon \
              yuescript/main.yue typescript/main.ts luau/main.luau; do
   dir=${entry%/*}

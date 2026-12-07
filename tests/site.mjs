@@ -1,0 +1,149 @@
+// node tests/site.mjs [site-directory] [preview-directory] [--metadata]
+// Pass the directory produced by scripts/site-previews.sh to check compiler output.
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import path from 'node:path';
+
+const args = process.argv.slice(2);
+const metadata = args.includes('--metadata');
+const paths = args.filter(arg => arg !== '--metadata');
+assert(paths.length <= 2, 'expected [site-directory] [preview-directory] [--metadata]');
+const [site = '_site', previews] = paths;
+const read = file => readFileSync(file, 'utf8');
+const base = new URL('https://horv.co/phase8/');
+
+// A reader for the explicitly nested markup emitted by site/render.lua, not an
+// HTML conformance checker. Keep text nodes (including whitespace) for code.
+const entities = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0' };
+const decode = s => s.replace(/&(amp|lt|gt|quot|apos|nbsp|#\d+|#x[\da-f]+);/gi,
+  (_, ref) => entities[ref.toLowerCase()] ?? String.fromCodePoint(Number(ref.slice(1).replace(/^x/i, '0x'))));
+const voidTags = new Set('area base br col embed hr img input link meta param source track wbr'.split(' '));
+function parse(html) {
+  const root = { children: [] }, stack = [root];
+  for (const [token] of html.matchAll(/<!--[\s\S]*?-->|<![^>]*>|<\/?[a-z](?:[^>'"]|"[^"]*"|'[^']*')*>|[^<]+|</gi)) {
+    if (token.startsWith('<!')) continue;
+    const tag = /^<(\/?)([\w:-]+)/.exec(token);
+    if (!tag) { stack.at(-1).children.push(decode(token)); continue; }
+    const name = tag[2].toLowerCase();
+    if (tag[1]) {
+      const i = stack.findLastIndex(node => node.name === name);
+      if (i > 0) stack.length = i;
+      continue;
+    }
+    const attrs = Object.create(null);
+    for (const [, key, dq, sq, bare] of token.slice(tag[0].length, -1).matchAll(/([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g)) {
+      attrs[key.toLowerCase()] = decode(dq ?? sq ?? bare ?? '');
+    }
+    const node = { name, attrs, children: [] };
+    stack.at(-1).children.push(node);
+    if (!voidTags.has(name) && !token.endsWith('/>')) stack.push(node);
+  }
+  return root;
+}
+function* elements(node) {
+  for (const child of node.children) if (typeof child !== 'string') {
+    yield child;
+    yield* elements(child);
+  }
+}
+const text = node => typeof node === 'string' ? node : node.name === 'button' ? '' : node.children.map(text).join('');
+const tags = (node, name) => [...elements(node)].filter(el => el.name === name);
+function single(items, label) {
+  assert.equal(items.length, 1, `expected one ${label}; found ${items.length}`);
+  return items[0];
+}
+function* files(dir = '') {
+  for (const entry of readdirSync(path.join(site, dir), { withFileTypes: true })) {
+    const file = path.join(dir, entry.name);
+    if (entry.isDirectory()) yield* files(file);
+    else yield file;
+  }
+}
+const docs = new Map();
+for (const file of files()) if (file.endsWith('.html')) {
+  const root = parse(read(path.join(site, file)));
+  const ids = new Map();
+  for (const el of elements(root)) if ('id' in el.attrs) {
+    assert(!ids.has(el.attrs.id), `${file}: duplicate id ${el.attrs.id}`);
+    ids.set(el.attrs.id, el);
+  }
+  docs.set(file, { root, ids });
+}
+function checkLink(file, ref) {
+  const url = new URL(ref, new URL(file, base));
+  if (url.origin !== base.origin) return; // Never fetch external URLs.
+  const pathname = decodeURIComponent(url.pathname);
+  assert(pathname.startsWith(base.pathname), `${file}: ${ref} escapes project prefix`);
+  const relative = pathname.slice(base.pathname.length);
+  const dest = path.posix.normalize(relative + (pathname.endsWith('/') ? 'index.html' : ''));
+  assert(dest !== '..' && !dest.startsWith('../'), `${file}: invalid local path ${ref}`);
+  assert(statSync(path.join(site, dest), { throwIfNoEntry: false })?.isFile(), `${file}: missing target ${ref}`);
+  if (url.hash && docs.has(dest)) {
+    const id = decodeURIComponent(url.hash.slice(1));
+    assert(docs.get(dest).ids.has(id), `${file}: missing anchor ${ref}`);
+  }
+}
+for (const [file, { root }] of docs) {
+  let redirect = false;
+  for (const { attrs, name } of elements(root)) {
+    for (const key of ['href', 'src', 'poster']) if (key in attrs) checkLink(file, attrs[key]);
+    if (name === 'meta' && attrs['http-equiv']?.toLowerCase() === 'refresh') {
+      const target = /^\s*0\s*;\s*url\s*=\s*(.+)$/i.exec(attrs.content);
+      assert(target, `${file}: malformed redirect`);
+      checkLink(file, target[1]);
+      redirect = true;
+    }
+  }
+  if (metadata && !redirect) {
+    const head = single(tags(root, 'head'), `${file}: head`);
+    assert(text(single(tags(head, 'title'), `${file}: title`)).trim(), `${file}: empty title`);
+    const meta = (attr, key) => {
+      const tag = single(tags(head, 'meta').filter(el => el.attrs[attr] === key), `${file}: ${key}`);
+      assert(tag.attrs.content?.trim(), `${file}: empty ${key}`);
+      return tag.attrs.content;
+    };
+    for (const key of ['viewport', 'description']) meta('name', key);
+    for (const key of ['og:type', 'og:title', 'og:description', 'og:image:alt']) meta('property', key);
+    const canonical = single(tags(head, 'link').filter(el => el.attrs.rel?.split(/\s+/).includes('canonical')), `${file}: canonical URL`);
+    assert.equal(canonical.attrs.href, new URL(file, base).href, `${file}: wrong canonical URL`);
+    assert.equal(meta('property', 'og:url'), canonical.attrs.href, `${file}: wrong Open Graph URL`);
+    const image = new URL(meta('property', 'og:image'));
+    assert.equal(image.origin, base.origin, `${file}: expected a local Open Graph image`);
+    checkLink(file, image.href);
+  }
+}
+const ball = docs.get('ball.html');
+assert(ball, 'missing ball.html');
+const languages = ['lua', 'teal', 'fennel', 'moonscript', 'yuescript', 'typescript', 'luau'];
+function checkCount(id, value) {
+  assert(/^\d+$/.test(value), `${id}: missing token count`);
+  if (previews) assert.equal(value, read(path.join(previews, `${id}.tokens`)).replace(/\r?\n$/, ''), `${id}: wrong token count`);
+}
+const chooser = single(tags(ball.root, 'nav').filter(el => el.attrs.class?.split(/\s+/).includes('choices')), 'ball.html language selector');
+const choices = tags(chooser, 'a');
+for (const id of ['pico8', ...languages]) {
+  single(choices.filter(el => el.attrs.href === `#${id}`), `ball.html selector link to ${id}`);
+  const panel = ball.ids.get(id);
+  assert(panel, `ball.html: missing ${id} panel`);
+  if (id === 'pico8') {
+    checkCount(id, /Native cartridge:\s*(\d+)\s+tokens\b/i.exec(text(panel))?.[1]);
+    continue;
+  }
+  const preview = single(tags(panel, 'details').filter(el => tags(el, 'summary').some(s => text(s).includes('game.pico.lua'))), `${id} compiled preview`);
+  const label = text(single(tags(preview, 'summary'), `${id} preview label`));
+  checkCount(id, /game\.pico\.lua\s*\(\s*(\d+)\s+tokens\s*\)/.exec(label)?.[1]);
+  const pre = single(tags(preview, 'pre'), `${id} compiled code block`);
+  const output = text(single(tags(pre, 'code'), `${id} compiled code`));
+  assert(output.length, `${id}: empty compiled preview`);
+  if (previews) assert.equal(output, read(path.join(previews, `${id}.lua`)), `${id}: compiled preview differs from compiler output`);
+}
+const index = docs.get('index.html');
+assert(index, 'missing index.html');
+if (previews) {
+  const snippets = tags(index.root, 'pre').flatMap(pre => tags(pre, 'code').map(text));
+  for (const file of [new URL('../site/snippets/floor.lua', import.meta.url), path.join(previews, 'floor.pico.lua')]) {
+    const expected = read(file);
+    assert(snippets.includes(expected), `index.html: missing verbatim ${file} snippet`);
+  }
+}
+console.log(`Verified ${docs.size} documents and seven compiled previews${previews ? ' against build artifacts' : ' (pass preview-directory for exact comparison)'}.`);

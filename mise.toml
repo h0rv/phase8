@@ -176,10 +176,11 @@ run = '''
 set -eu
 mkdir -p _site/files
 rm -f _site/beacon.p8 _site/beacon.lua _site/phase8.lua _site/phase8-scm-1.all.rock
-cp assets/lua_pico_8.png assets/phase8-lockup.png site/style.css site/copy.js _site/
+cp assets/lua_pico_8.png assets/phase8-lockup.png site/style.css site/copy.js site/ball.js _site/
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 bash scripts/site-previews.sh "$tmp"
 lua site/render.lua _site "$tmp"
+node tests/site.mjs _site "$tmp" --metadata
 '''
 
 [tasks.serve]

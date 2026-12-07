@@ -1,4 +1,4 @@
-x, dx = nil, nil
+local x, dx
 
 export _init = ->
   x, dx = 8, 2
