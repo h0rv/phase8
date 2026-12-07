@@ -2,12 +2,12 @@
 package.preload["src.bundler"] = package.preload["src.bundler"] or function(...)
   local _local_24_ = require("src.lexer")
   local lex = _local_24_.lex
-  local _local_66_ = require("src.parser")
-  local parse = _local_66_.parse
-  local _local_136_ = require("src.transform")
-  local transform = _local_136_.transform
-  local _local_139_ = require("src.codegen")
-  local emit = _local_139_.emit
+  local _local_83_ = require("src.parser")
+  local parse = _local_83_.parse
+  local _local_153_ = require("src.transform")
+  local transform = _local_153_.transform
+  local _local_156_ = require("src.codegen")
+  local emit = _local_156_.emit
   local function diagnostic(tok, level, msg)
     return string.format("%s:%d:%d: %s: %s", tok.file, tok.line, tok.col, level, msg)
   end
@@ -123,12 +123,12 @@ package.preload["src.bundler"] = package.preload["src.bundler"] or function(...)
     local retry = true
     local members
     if opts.lowercase then
-      local function _151_(t, k, v)
+      local function _168_(t, k, v)
         rawset(t, k, v)
         retry = true
         return nil
       end
-      members = setmetatable({}, {__newindex = _151_})
+      members = setmetatable({}, {__newindex = _168_})
     else
       members = nil
     end
@@ -158,25 +158,25 @@ package.preload["src.bundler"] = package.preload["src.bundler"] or function(...)
         return id
       end
       local function fresh(base)
-        local _154_
+        local _171_
         if opts.lowercase then
-          _154_ = base:lower()
+          _171_ = base:lower()
         else
-          _154_ = base
+          _171_ = base
         end
-        return allocate(_154_, true)
+        return allocate(_171_, true)
       end
       local function rename(name)
         if (not opts.lowercase and not keywords[name]) then
           return name
         else
-          local or_156_ = names[name]
-          if not or_156_ then
+          local or_173_ = names[name]
+          if not or_173_ then
             local id = allocate(name:lower(), false, name)
             names[name] = id
-            or_156_ = id
+            or_173_ = id
           end
-          return or_156_
+          return or_173_
         end
       end
       local concat_3f = false
@@ -218,33 +218,33 @@ package.preload["src.bundler"] = package.preload["src.bundler"] or function(...)
             fail(tok, ("circular import: " .. name))
           else
           end
-          local or_165_ = modules[dep]
-          if not or_165_ then
+          local or_182_ = modules[dep]
+          if not or_182_ then
             local id = fresh(("_m_" .. name:gsub("[^%w_]", "_")))
             local body, dots_3f = visit(dep, false)
             modules[dep] = id
-            local _167_
+            local _184_
             if dots_3f then
-              _167_ = "..."
+              _184_ = "..."
             else
-              _167_ = ""
+              _184_ = ""
             end
-            local _169_
+            local _186_
             if dots_3f then
-              _169_ = string.format("%q", name)
+              _186_ = string.format("%q", name)
             else
-              _169_ = ""
+              _186_ = ""
             end
-            table.insert(chunks, ("local " .. id .. " = (function(" .. _167_ .. ")\n" .. body .. "\nend)(" .. _169_ .. ")"))
-            or_165_ = id
+            table.insert(chunks, ("local " .. id .. " = (function(" .. _184_ .. ")\n" .. body .. "\nend)(" .. _186_ .. ")"))
+            or_182_ = id
           end
-          return or_165_
+          return or_182_
         end
-        local function _171_()
+        local function _188_()
           concat_3f = true
           return nil
         end
-        transform(block, tokens, {warn = warn, fail = fail, rename = rename, fresh = fresh, members = members, shims = opts.shims, require_module = (not opts.no_bundle and import), concat_name = concat_name, use_concat = _171_})
+        transform(block, tokens, {warn = warn, fail = fail, rename = rename, fresh = fresh, members = members, shims = opts.shims, require_module = (not opts.no_bundle and import), concat_name = concat_name, use_concat = _188_})
         if entry_3f then
           entry_returns(block, tokens, warn, true)
         else
@@ -510,12 +510,25 @@ package.preload["src.parser"] = package.preload["src.parser"] or function(...)
   local power = {["or"] = 1, ["and"] = 2, ["<"] = 3, [">"] = 3, ["<="] = 3, [">="] = 3, ["~="] = 3, ["=="] = 3, ["|"] = 4, ["~"] = 5, ["&"] = 6, ["<<"] = 7, [">>"] = 7, [".."] = 8, ["+"] = 9, ["-"] = 9, ["*"] = 10, ["/"] = 10, ["//"] = 10, ["%"] = 10, ["^"] = 12}
   local unary = {["not"] = true, ["-"] = true, ["#"] = true, ["~"] = true}
   local terminator = {["end"] = true, ["until"] = true, ["else"] = true, ["elseif"] = true}
-  local function parse(tokens)
+  local compound = {["+="] = "+", ["-="] = "-", ["*="] = "*", ["/="] = "/", ["\\="] = "//", ["%="] = "%", ["^="] = "^", ["..="] = "..", ["&="] = "&", ["|="] = "|", ["^^="] = "~", ["<<="] = "<<", [">>="] = ">>"}
+  local function parse(tokens, _3fpico)
+    local rewrites = {}
+    local line_limit = nil
+    local eof = tokens[#tokens]
+    local function mark(n)
+      table.insert(rewrites, n)
+      return n
+    end
     local i = 1
     local loops = 0
     local allow_dots = true
     local function peek(_3fahead)
-      return tokens[math.min((i + (_3fahead or 0)), #tokens)]
+      local t = tokens[math.min((i + (_3fahead or 0)), #tokens)]
+      if (line_limit and (t.line > line_limit)) then
+        return eof
+      else
+        return t
+      end
     end
     local function text()
       return peek().text
@@ -546,7 +559,7 @@ package.preload["src.parser"] = package.preload["src.parser"] or function(...)
       return fields
     end
     local function identifier_3f(t)
-      return ((t.kind == "name") or (t.text == "global") or (t.text == "goto"))
+      return ((t.kind == "name") or (t.text == "global") or (not _3fpico and (t.text == "goto")))
     end
     local function ident()
       if identifier_3f(peek()) then
@@ -582,6 +595,10 @@ package.preload["src.parser"] = package.preload["src.parser"] or function(...)
           if eat("...") then
             vararg = true
             if identifier_3f(peek()) then
+              if _3fpico then
+                fail("named varargs are not supported in PICO-8")
+              else
+              end
               varname = name()
             else
             end
@@ -711,11 +728,18 @@ package.preload["src.parser"] = package.preload["src.parser"] or function(...)
         return fail("expected expression")
       end
     end
-    local function _38_(_3fminimum)
+    local function _40_(_3fminimum)
       local first = i
       local left
       if unary[text()] then
+        local t = peek()
         local op = take()
+        local _
+        if (_3fpico and (op == "~") and (t.start ~= t.stop)) then
+          _ = fail("'^^' is a binary operator", first)
+        else
+          _ = nil
+        end
         local right = expr(11)
         left = node("unary", first, {op = op, operator = first, right = right})
       else
@@ -726,21 +750,25 @@ package.preload["src.parser"] = package.preload["src.parser"] or function(...)
         local op = take()
         local p = power[op]
         local right
-        local function _40_()
+        local function _43_()
           if ((op == "..") or (op == "^")) then
             return p
           else
             return (p + 1)
           end
         end
-        right = expr(_40_())
+        right = expr(_43_())
         left = node("binary", first, {op = op, operator = operator, left = left, right = right})
       end
       return left
     end
-    expr = _38_
+    expr = _40_
     local function attr()
       if eat("<") then
+        if _3fpico then
+          fail("declaration attributes are not supported in PICO-8", (i - 1))
+        else
+        end
         local pos = i
         local a = ident()
         if not ((a == "close") or (a == "const")) then
@@ -795,13 +823,13 @@ package.preload["src.parser"] = package.preload["src.parser"] or function(...)
         else
           vals = {}
         end
-        local _47_
+        local _51_
         if star then
-          _47_ = true
+          _51_ = true
         else
-          _47_ = nil
+          _51_ = nil
         end
-        return node(scope, first, {names = names, values = vals, attr = a, star = _47_})
+        return node(scope, first, {names = names, values = vals, attr = a, star = _51_})
       end
     end
     local function loop_body()
@@ -839,15 +867,34 @@ package.preload["src.parser"] = package.preload["src.parser"] or function(...)
         return node("forin", first, {names = names, values = vals, body = body})
       end
     end
-    local function branch()
-      local cond = expr()
-      need("then")
-      return {cond = cond, body = block()}
+    local function short_3f(first, cond)
+      return (_3fpico and (cond.tag == "paren") and (peek().kind ~= "eof") and (tokens[first].line == peek().line))
+    end
+    local function then_keyword()
+      if (_3fpico and eat("do")) then
+        return mark(node("then-keyword", (i - 1), {}))
+      else
+        return need("then")
+      end
     end
     local function ifstmt(first)
-      local branches = {branch()}
-      while eat("elseif") do
-        table.insert(branches, branch())
+      local cond = expr()
+      local short = ((text() ~= "then") and (text() ~= "do") and short_3f(first, cond))
+      local old = line_limit
+      if short then
+        line_limit = tokens[first].line
+      else
+        then_keyword()
+      end
+      local branches = {{cond = cond, body = block()}}
+      while (not short and eat("elseif")) do
+        local c = expr()
+        then_keyword()
+        table.insert(branches, {cond = c, body = block()})
+      end
+      if (short and (text() == "elseif")) then
+        fail("elseif in shorthand if is unsupported")
+      else
       end
       local otherwise
       if eat("else") then
@@ -855,8 +902,55 @@ package.preload["src.parser"] = package.preload["src.parser"] or function(...)
       else
         otherwise = nil
       end
-      need("end")
-      return node("if", first, {branches = branches, otherwise = otherwise})
+      if short then
+        line_limit = old
+      else
+        need("end")
+      end
+      local n = node("if", first, {branches = branches, otherwise = otherwise})
+      if short then
+        mark(n)
+      else
+      end
+      return n
+    end
+    local function whilestmt(first)
+      local cond = expr()
+      local short = ((text() ~= "do") and short_3f(first, cond))
+      local old = line_limit
+      if short then
+        line_limit = tokens[first].line
+      else
+        need("do")
+      end
+      local body = loop_body()
+      if short then
+        line_limit = old
+      else
+        need("end")
+      end
+      local n = node("while", first, {cond = cond, body = body})
+      if short then
+        mark(n)
+      else
+      end
+      return n
+    end
+    local function printstmt(first)
+      local old = line_limit
+      line_limit = tokens[first].line
+      local vals
+      if (peek().kind == "eof") then
+        vals = {}
+      else
+        vals = exprs()
+      end
+      if (peek().kind ~= "eof") then
+        fail("'?' must end the line")
+      else
+      end
+      line_limit = old
+      return mark(node("shortprint", first, {values = vals}))
     end
     local function target(e)
       if not ((e.tag == "name") or (e.tag == "field") or (e.tag == "index")) then
@@ -865,9 +959,33 @@ package.preload["src.parser"] = package.preload["src.parser"] or function(...)
       end
       return e
     end
+    local function can_take_call_3f(e)
+      local tail = e
+      while ((tail.tag == "binary") or (tail.tag == "unary")) do
+        tail = tail.right
+      end
+      return ((tail.tag == "name") or (tail.tag == "field") or (tail.tag == "index") or (tail.tag == "call") or (tail.tag == "paren"))
+    end
     local function assign_or_call(first)
       local e = prefix()
-      if ((e.tag == "call") and (text() ~= ",") and (text() ~= "=")) then
+      if (_3fpico and compound[text()]) then
+        local lhs = target(e)
+        local operator = i
+        local old = line_limit
+        if (tokens[first].line ~= peek().line) then
+          fail("compound assignment must occupy one line")
+        else
+        end
+        local op = compound[take()]
+        line_limit = tokens[first].line
+        local rhs = expr()
+        line_limit = old
+        if (not old and (text() == "(") and can_take_call_3f(rhs)) then
+          fail("ambiguous call after compound assignment; use a semicolon")
+        else
+        end
+        return mark(node("compound", first, {lhs = lhs, operator = operator, op = op, rhs = rhs}))
+      elseif ((e.tag == "call") and (text() ~= ",") and (text() ~= "=")) then
         return node("callstmt", first, {expr = e})
       else
         local targets = {target(e)}
@@ -886,12 +1004,12 @@ package.preload["src.parser"] = package.preload["src.parser"] or function(...)
       if eat("local") then
         return declaration(first, "local")
       else
-        local and_55_ = (text() == "global")
-        if and_55_ then
+        local and_71_ = not _3fpico and (text() == "global")
+        if and_71_ then
           local t = peek(1)
-          and_55_ = (identifier_3f(t) or (t.text == "*") or (t.text == "<") or (t.text == "function"))
+          and_71_ = (identifier_3f(t) or (t.text == "*") or (t.text == "<") or (t.text == "function"))
         end
-        if and_55_ then
+        if and_71_ then
           take()
           return declaration(first, "global")
         elseif (text() == "function") then
@@ -905,23 +1023,21 @@ package.preload["src.parser"] = package.preload["src.parser"] or function(...)
           need("end")
           return node("do", first, {body = body})
         elseif eat("while") then
-          local cond = expr()
-          need("do")
-          local body = loop_body()
-          need("end")
-          return node("while", first, {cond = cond, body = body})
+          return whilestmt(first)
+        elseif (_3fpico and eat("?")) then
+          return printstmt(first)
         elseif eat("repeat") then
           local body = loop_body()
           need("until")
           return node("repeat", first, {body = body, cond = expr()})
         elseif eat("return") then
-          local _57_
+          local _73_
           if (done_3f() or (text() == ";")) then
-            _57_ = {}
+            _73_ = {}
           else
-            _57_ = exprs()
+            _73_ = exprs()
           end
-          return node("return", first, {values = _57_})
+          return node("return", first, {values = _73_})
         elseif eat("break") then
           if (loops == 0) then
             fail("break outside loop", first)
@@ -940,7 +1056,7 @@ package.preload["src.parser"] = package.preload["src.parser"] or function(...)
         end
       end
     end
-    local function _61_()
+    local function _77_()
       local stmts = {}
       while not done_3f() do
         if not eat(";") then
@@ -959,13 +1075,17 @@ package.preload["src.parser"] = package.preload["src.parser"] or function(...)
       end
       return stmts
     end
-    block = _61_
+    block = _77_
     local stmts = block()
     if (peek().kind ~= "eof") then
       fail("unexpected block terminator")
     else
     end
-    return stmts
+    if _3fpico then
+      return stmts, rewrites
+    else
+      return stmts
+    end
   end
   return {parse = parse}
 end
@@ -1002,27 +1122,27 @@ package.preload["src.transform"] = package.preload["src.transform"] or function(
     local masked_global = {}
     local function global_id(scope, id)
       local env = scope._ENV
-      local _79_
+      local _96_
       if (env and (env ~= masked_global)) then
-        _79_ = env
+        _96_ = env
       else
-        _79_ = "_ENV"
+        _96_ = "_ENV"
       end
-      return (_79_ .. "." .. id)
+      return (_96_ .. "." .. id)
     end
     local function declare_global(scope, n)
       local id = ctx.rename(n.name)
       local old = scope[n.name]
       local masked = ((old == id) or (old == masked_global))
       scope[n.name] = (masked and masked_global)
-      local function _81_()
+      local function _98_()
         if masked then
           return global_id(scope, id)
         else
           return id
         end
       end
-      return put(n.first, _81_())
+      return put(n.first, _98_())
     end
     local function bind(scope, n)
       local wanted = ctx.rename(n.name)
@@ -1123,13 +1243,13 @@ package.preload["src.transform"] = package.preload["src.transform"] or function(
       end
     end
     local function adapter(n, mode, body)
-      local _92_
+      local _109_
       if (mode == "statement") then
-        _92_ = ";"
+        _109_ = ";"
       else
-        _92_ = ""
+        _109_ = ""
       end
-      replace(n.callee.first, n.callee.last, (_92_ .. body))
+      replace(n.callee.first, n.callee.last, (_109_ .. body))
       if (mode == "statement") then
         return put(n.last, (tokens[n.last].text .. ";"))
       else
@@ -1157,14 +1277,14 @@ package.preload["src.transform"] = package.preload["src.transform"] or function(
         else
         end
         local id = ctx.require_module(literal(a), tokens[n.first])
-        local function _98_()
+        local function _115_()
           if (mode == "statement") then
             return ""
           else
             return id
           end
         end
-        return replace(n.first, n.last, _98_())
+        return replace(n.first, n.last, _115_())
       elseif (direct == "table.create") then
         local needs_eval
         do
@@ -1177,16 +1297,16 @@ package.preload["src.transform"] = package.preload["src.transform"] or function(
         if needs_eval then
           return adapter(n, mode, "(function(...) return {} end)")
         else
-          local function _101_()
+          local function _118_()
             if (mode == "statement") then
               return ""
             else
-              local and_99_ = (nil ~= mode)
-              if and_99_ then
+              local and_116_ = (nil ~= mode)
+              if and_116_ then
                 local m = mode
-                and_99_ = ((m == "prefix") or (m == "callee"))
+                and_116_ = ((m == "prefix") or (m == "callee"))
               end
-              if and_99_ then
+              if and_116_ then
                 local m = mode
                 return "({})"
               else
@@ -1195,7 +1315,7 @@ package.preload["src.transform"] = package.preload["src.transform"] or function(
               end
             end
           end
-          return replace(n.first, n.last, _101_())
+          return replace(n.first, n.last, _118_())
         end
       elseif ((direct == "table.insert") and (count == 3)) then
         local i = argc[2]
@@ -1257,8 +1377,8 @@ package.preload["src.transform"] = package.preload["src.transform"] or function(
       end
     end
     local function walk_expr(n, scope, _3fmode)
-      local case_111_ = n.tag
-      if (case_111_ == "name") then
+      local case_128_ = n.tag
+      if (case_128_ == "name") then
         local binding = scope[n.name]
         local masked = (binding == masked_global)
         local key = ((not binding or masked) and n.name)
@@ -1269,13 +1389,13 @@ package.preload["src.transform"] = package.preload["src.transform"] or function(
         put(n.first, ((key and native[key]) or (masked and global_id(scope, ctx.rename(n.name))) or binding or ctx.rename(n.name)))
         return key
       else
-        local and_113_ = (nil ~= case_111_)
-        if and_113_ then
-          local tag = case_111_
-          and_113_ = ((tag == "field") or (tag == "index"))
+        local and_130_ = (nil ~= case_128_)
+        if and_130_ then
+          local tag = case_128_
+          and_130_ = ((tag == "field") or (tag == "index"))
         end
-        if and_113_ then
-          local tag = case_111_
+        if and_130_ then
+          local tag = case_128_
           local base = expr(n.base, scope, "prefix")
           local name = (n.name or index_key(n.key, scope))
           local key = (base and name and (base .. "." .. name))
@@ -1297,15 +1417,15 @@ package.preload["src.transform"] = package.preload["src.transform"] or function(
           else
           end
           return key
-        elseif (case_111_ == "paren") then
+        elseif (case_128_ == "paren") then
           return expr(n.expr, scope, _3fmode)
-        elseif (case_111_ == "call") then
+        elseif (case_128_ == "call") then
           call(n, scope, _3fmode)
           return nil
-        elseif (case_111_ == "function") then
+        elseif (case_128_ == "function") then
           function_body(n, scope, nil)
           return nil
-        elseif (case_111_ == "table") then
+        elseif (case_128_ == "table") then
           for _, e in ipairs(n.entries) do
             if e.key then
               index_key(e.key, scope)
@@ -1318,37 +1438,37 @@ package.preload["src.transform"] = package.preload["src.transform"] or function(
             expr(e.value, scope)
           end
           return nil
-        elseif (case_111_ == "binary") then
+        elseif (case_128_ == "binary") then
           expr(n.left, scope)
           expr(n.right, scope)
           do
-            local case_120_ = n.op
-            if (case_120_ == "//") then
+            local case_137_ = n.op
+            if (case_137_ == "//") then
               put(n.operator, "\\")
-            elseif (case_120_ == "~") then
+            elseif (case_137_ == "~") then
               put(n.operator, "^^")
             else
             end
           end
           return nil
-        elseif (case_111_ == "unary") then
-          local function _122_()
+        elseif (case_128_ == "unary") then
+          local function _139_()
             if (n.op == "-") then
               return "negative"
             else
               return nil
             end
           end
-          expr(n.right, scope, _122_())
+          expr(n.right, scope, _139_())
           return nil
-        elseif (case_111_ == "string") then
+        elseif (case_128_ == "string") then
           put(n.first, literals.rewrite(tokens[n.first], false, ctx))
           return nil
-        elseif (case_111_ == "number") then
+        elseif (case_128_ == "number") then
           put(n.first, literals.rewrite(tokens[n.first], (_3fmode == "negative"), ctx))
           return nil
         else
-          local _ = case_111_
+          local _ = case_128_
           return nil
         end
       end
@@ -1366,26 +1486,26 @@ package.preload["src.transform"] = package.preload["src.transform"] or function(
         end
       end
       if (s.tag == "global") then
-        local _125_
+        local _142_
         if (0 == #s.values) then
-          _125_ = s.last
+          _142_ = s.last
         else
-          _125_ = s.first
+          _142_ = s.first
         end
-        return replace(s.first, _125_, "")
+        return replace(s.first, _142_, "")
       else
         return nil
       end
     end
     local function walk_statements(stmts, scope)
       for _, s in ipairs(stmts) do
-        local case_128_ = s.tag
-        if ((case_128_ == "global") or (case_128_ == "local")) then
+        local case_145_ = s.tag
+        if ((case_145_ == "global") or (case_145_ == "local")) then
           declaration(s, scope)
-        elseif (case_128_ == "assign") then
+        elseif (case_145_ == "assign") then
           expressions(s.targets, scope)
           expressions(s.values, scope)
-        elseif (case_128_ == "funcstmt") then
+        elseif (case_145_ == "funcstmt") then
           if (s.scope == "local") then
             bind(scope, s.target)
           elseif (s.scope == "global") then
@@ -1399,20 +1519,20 @@ package.preload["src.transform"] = package.preload["src.transform"] or function(
           else
           end
           function_body(s.func, scope, s.method)
-        elseif (case_128_ == "callstmt") then
+        elseif (case_145_ == "callstmt") then
           expr(s.expr, scope, "statement")
-        elseif (case_128_ == "return") then
+        elseif (case_145_ == "return") then
           expressions(s.values, scope)
-        elseif (case_128_ == "do") then
+        elseif (case_145_ == "do") then
           statements(s.body, child(scope))
-        elseif (case_128_ == "while") then
+        elseif (case_145_ == "while") then
           expr(s.cond, scope)
           statements(s.body, child(scope))
-        elseif (case_128_ == "repeat") then
+        elseif (case_145_ == "repeat") then
           local inner = child(scope)
           statements(s.body, inner)
           expr(s.cond, inner)
-        elseif (case_128_ == "if") then
+        elseif (case_145_ == "if") then
           for _0, b in ipairs(s.branches) do
             expr(b.cond, scope)
             statements(b.body, child(scope))
@@ -1421,7 +1541,7 @@ package.preload["src.transform"] = package.preload["src.transform"] or function(
             statements(s.otherwise, child(scope))
           else
           end
-        elseif (case_128_ == "fornum") then
+        elseif (case_145_ == "fornum") then
           local inner = child(scope)
           expr(s.start, scope)
           expr(s.stop, scope)
@@ -1431,7 +1551,7 @@ package.preload["src.transform"] = package.preload["src.transform"] or function(
           end
           bind(inner, s.name)
           statements(s.body, inner)
-        elseif (case_128_ == "forin") then
+        elseif (case_145_ == "forin") then
           local inner = child(scope)
           expressions(s.values, scope)
           for _0, n in ipairs(s.names) do
@@ -1439,15 +1559,15 @@ package.preload["src.transform"] = package.preload["src.transform"] or function(
           end
           statements(s.body, inner)
         else
-          local and_133_ = (nil ~= case_128_)
-          if and_133_ then
-            local tag = case_128_
-            and_133_ = ((tag == "goto") or (tag == "label"))
+          local and_150_ = (nil ~= case_145_)
+          if and_150_ then
+            local tag = case_145_
+            and_150_ = ((tag == "goto") or (tag == "label"))
           end
-          if and_133_ then
-            local tag = case_128_
+          if and_150_ then
+            local tag = case_145_
             rename((s.first + 1), s.name)
-          elseif (case_128_ == "break") then
+          elseif (case_145_ == "break") then
           else
           end
         end
@@ -1463,14 +1583,14 @@ package.preload["src.literals"] = package.preload["src.literals"] or function(..
   local function decode(token, ctx)
     local source = token.text
     if ((source:sub(1, 1) ~= "[") and source:find("\\", 1, true)) then
-      local function _67_(c)
+      local function _84_(c)
         if c:match("^[abfnrtvzux%d\"'\\\r\n]$") then
           return ("\\" .. c)
         else
           return c
         end
       end
-      source = source:gsub("\\(.)", _67_)
+      source = source:gsub("\\(.)", _84_)
     else
     end
     local f, err = load(("return " .. source), "=string literal", "t", {})
@@ -1485,10 +1605,10 @@ package.preload["src.literals"] = package.preload["src.literals"] or function(..
     if (s:find("[%z\1-\b\14-\31\127-\255]") or ((s:sub(1, 1) ~= "[") and s:find("\\", 1, true))) then
       local bytes = decode(token, ctx)
       local escaped
-      local function _71_(c)
+      local function _88_(c)
         return string.format("\\%03d", string.byte(c))
       end
-      escaped = bytes:gsub("[%z\1-\31\127-\255\"\\]", _71_)
+      escaped = bytes:gsub("[%z\1-\31\127-\255\"\\]", _88_)
       return ("\"" .. escaped .. "\"")
     else
       return s
@@ -1498,13 +1618,13 @@ package.preload["src.literals"] = package.preload["src.literals"] or function(..
     local s = token.text
     local v = tonumber(s)
     local max = (32768 - (1 / 65536))
-    local _73_
+    local _90_
     if negative_3f then
-      _73_ = ((v > 32768) or (v < ( - max)))
+      _90_ = ((v > 32768) or (v < ( - max)))
     else
-      _73_ = ((v > max) or (v < -32768))
+      _90_ = ((v > max) or (v < -32768))
     end
-    if _73_ then
+    if _90_ then
       ctx.warn(token, "numeric literal overflows PICO-8's 16.16 fixed-point range")
     else
     end
@@ -1560,15 +1680,491 @@ package.preload["src.codegen"] = package.preload["src.codegen"] or function(...)
   end
   return {emit = emit}
 end
-local _local_175_ = require("src.bundler")
-local compile = _local_175_.compile
-local usage = "usage: phase8 <entry.lua> -o <out.lua> [--path <dir>] [--shims] [--lowercase] [--no-bundle]\n       phase8 run <entry>"
+local _local_192_ = require("src.bundler")
+local compile = _local_192_.compile
+package.preload["src.importer"] = package.preload["src.importer"] or function(...)
+  local _local_203_ = require("src.cartsource")
+  local get_source = _local_203_["get-source"]
+  local _local_230_ = require("src.picolex")
+  local lex = _local_230_.lex
+  local _local_245_ = require("src.picorewrite")
+  local rewrite = _local_245_.rewrite
+  local function convert(file)
+    local f = io.open(file, "rb")
+    if not f then
+      error((file .. ":1:1: error: cannot read input"), 0)
+    else
+    end
+    local bytes, err = f:read("a")
+    f:close()
+    if not bytes then
+      error((file .. ":1:1: error: " .. err), 0)
+    else
+    end
+    local source, line = get_source(bytes, file)
+    local tokens, edits = lex(source, file, line)
+    local output = rewrite(source, tokens, edits)
+    local chunk, syntax_error = load(output, ("@" .. file), "t", {})
+    if not chunk then
+      error((file .. ":1:1: error: invalid converted Lua: " .. syntax_error), 0)
+    else
+    end
+    return output, {}
+  end
+  return {convert = convert}
+end
+package.preload["src.cartsource"] = package.preload["src.cartsource"] or function(...)
+  local function fail(file, line, msg)
+    return error(string.format("%s:%d:1: error: %s", file, line, msg), 0)
+  end
+  local function get_source(input, file)
+    local ext = file:lower()
+    if (ext:match("%.png$") or (input:sub(1, 4) == "\137PNG")) then
+      fail(file, 1, "expected a text .p8 cartridge, not a PNG")
+    else
+    end
+    if input:find("\0", 1, true) then
+      fail(file, 1, "expected text input")
+    else
+    end
+    if ext:match("%.lua$") then
+      return input, 1
+    elseif not ext:match("%.p8$") then
+      return fail(file, 1, "expected a .p8 cartridge or .lua source file")
+    else
+      local text
+      if (input:sub(1, 3) == string.char(239, 187, 191)) then
+        text = input:sub(4)
+      else
+        text = input
+      end
+      local start = nil
+      local first_line = nil
+      local end_pos = nil
+      local pos = 1
+      local line = 1
+      while (not end_pos and (pos <= #text)) do
+        local nl = (text:find("[\r\n]", pos) or (#text + 1))
+        local body = text:sub(pos, (nl - 1))
+        local next_pos
+        local _196_
+        if (text:sub(nl, (nl + 1)) == "\r\n") then
+          _196_ = 2
+        else
+          _196_ = 1
+        end
+        next_pos = (nl + _196_)
+        if ((line == 1) and not body:match("^pico%-8 cartridge //")) then
+          fail(file, line, "missing PICO-8 text cartridge header")
+        else
+        end
+        do
+          local section = body:match("^__([%w_:.-]+)__[ \t]*$")
+          if section then
+            if start then
+              end_pos = (pos - 1)
+            elseif (section == "lua") then
+              start = next_pos
+              first_line = (line + 1)
+            else
+            end
+          else
+          end
+        end
+        pos = next_pos
+        line = (line + 1)
+      end
+      if not start then
+        fail(file, 1, "cartridge has no __lua__ section")
+      else
+      end
+      return text:sub(start, end_pos), first_line
+    end
+  end
+  return {["get-source"] = get_source}
+end
+package.preload["src.picolex"] = package.preload["src.picolex"] or function(...)
+  local keywords = {}
+  for word in string.gmatch("and break do else elseif end false for function goto if in local nil not or repeat return then true until while", "%S+") do
+    keywords[word] = true
+  end
+  local symbols = {["!="] = "~=", ["^^"] = "~", ["\\"] = "//"}
+  for op in string.gmatch("+ - * / % ^ # & ~ | < > = ( ) { } [ ] ; : , . ? .. ... :: == ~= <= >= << >> += -= *= /= %= ^= &= |= ^^= \\= <<= >>= ..=", "%S+") do
+    symbols[op] = op
+  end
+  local function fixed(base, whole, fraction)
+    local n = 0
+    for i = 1, #whole do
+      n = (((n * base) + tonumber(whole:sub(i, i), base)) % 65536)
+    end
+    if (n >= 32768) then
+      n = (n - 65536)
+    else
+    end
+    local value = n
+    local place = 1
+    local function _205_()
+      if (base == 16) then
+        return 4
+      else
+        return 16
+      end
+    end
+    for i = 1, math.min(#fraction, _205_()) do
+      place = (place / base)
+      value = (value + (tonumber(fraction:sub(i, i), base) * place))
+    end
+    if (value == math.floor(value)) then
+      return string.format("%d", value)
+    else
+      return string.match(string.format("%.16f", value), "^(.-[1-9])0*$")
+    end
+  end
+  local function lex(source, file, _3ffirst_line)
+    local tokens = {}
+    local edits = {}
+    local pos = 1
+    local line = (_3ffirst_line or 1)
+    local col = 1
+    local occupied_line = nil
+    local function peek()
+      return source:sub(pos, pos)
+    end
+    local function at_3f(pattern)
+      return string.match(peek(), pattern)
+    end
+    local function skip(n)
+      pos = (pos + n)
+      col = (col + n)
+      return nil
+    end
+    local function take(pattern)
+      local s = source:match(pattern, pos)
+      if s then
+        skip(#s)
+      else
+      end
+      return s
+    end
+    local function advance()
+      local c = peek()
+      skip(1)
+      if ((c == "\n") or (c == "\r")) then
+        local _208_
+        if (c == "\n") then
+          _208_ = "\r"
+        else
+          _208_ = "\n"
+        end
+        if (peek() == _208_) then
+          skip(1)
+        else
+        end
+        line = (line + 1)
+        col = 1
+        return nil
+      else
+        return nil
+      end
+    end
+    local function fail(l, c, msg)
+      return error(string.format("%s:%d:%d: error: %s", file, l, c, msg), 0)
+    end
+    local function long_body(opener, what)
+      local close = ("]" .. opener:sub(2, -2) .. "]")
+      local finish = source:find(close, (pos + #opener), true)
+      if not finish then
+        fail(line, col, ("unfinished long " .. what))
+      else
+      end
+      while (pos < finish) do
+        advance()
+      end
+      return skip(#close)
+    end
+    local function quoted(delimiter, l, c)
+      skip(1)
+      while (peek() ~= delimiter) do
+        local ch = peek()
+        if ((ch == "") or (ch == "\r") or (ch == "\n")) then
+          fail(l, c, "unfinished string")
+        elseif (ch == "\\") then
+          local el = line
+          local ec = col
+          skip(1)
+          if take("^[abfnrtv\"'\\]") then
+          elseif take("^x%x%x") then
+          elseif take("^z") then
+            while at_3f("%s") do
+              advance()
+            end
+          elseif at_3f("%d") then
+            if (tonumber(take("^%d%d?%d?")) > 255) then
+              fail(el, ec, "decimal escape exceeds 255")
+            else
+            end
+          elseif at_3f("[\r\n]") then
+            advance()
+          elseif (peek() == "") then
+            fail(l, c, "unfinished string")
+          else
+            fail(el, ec, ("unsupported or invalid string escape \\" .. peek()))
+          end
+        else
+          advance()
+        end
+      end
+      return skip(1)
+    end
+    local function numeral(l, c)
+      local prefix = take("^0[xXbB]")
+      local base
+      if not prefix then
+        base = 10
+      elseif (prefix:lower() == "0x") then
+        base = 16
+      else
+        base = 2
+      end
+      local digits
+      if (base == 16) then
+        digits = "^%x+"
+      elseif (base == 2) then
+        digits = "^[01]+"
+      else
+        digits = "^%d+"
+      end
+      local whole = (take(digits) or "")
+      local fraction = ((take("^%.") and take(digits)) or "")
+      if (((whole == "") and (fraction == "")) or at_3f("[%d.]") or source:match("^[eEpP][+-]?%d", pos)) then
+        fail(l, c, "malformed or unsupported number")
+      else
+      end
+      return (prefix and fixed(base, whole, fraction))
+    end
+    while (pos <= #source) do
+      local start = pos
+      local l = line
+      local c = col
+      local ch = peek()
+      local pair = source:sub(pos, (pos + 1))
+      local triple = source:sub(pos, (pos + 2))
+      local function emit(kind, _3ftext)
+        return table.insert(tokens, {kind = kind, text = (_3ftext or source:sub(start, (pos - 1))), file = file, start = start, stop = (pos - 1), line = l, col = c, end_line = line, end_col = col})
+      end
+      if ch:match("%s") then
+        advance()
+      elseif ((ch == "#") and (occupied_line ~= line) and (string.lower(source:sub(pos, (pos + 7))) == "#include") and source:match("^[ \t]", (pos + 8))) then
+        fail(l, c, "unsupported #include directive; supply the expanded source")
+      elseif ((pair == "--") or (pair == "//")) then
+        skip(2)
+        local opener = ((pair == "--") and source:match("^%[=*%[", pos))
+        if opener then
+          long_body(opener, "comment")
+        else
+          local rest = (take("^[^\r\n]+") or "")
+          if (pair == "//") then
+            local _219_
+            if (source:sub((start - 1), (start - 1)) == "-") then
+              _219_ = " -- "
+            else
+              _219_ = "-- "
+            end
+            table.insert(edits, {first = start, last = (pos - 1), text = (_219_ .. rest)})
+          else
+          end
+        end
+      elseif ch:match("[%a_]") then
+        local word = take("^[%w_]+")
+        local _223_
+        if keywords[word] then
+          _223_ = "keyword"
+        else
+          _223_ = "name"
+        end
+        emit(_223_, word)
+      elseif (ch:match("%d") or pair:match("^%.%d")) then
+        emit("number", numeral(l, c))
+      elseif ((ch == "\"") or (ch == "'")) then
+        quoted(ch, l, c)
+        emit("string")
+      elseif ((ch == "[") and ((pair == "[[") or (pair == "[="))) then
+        local opener = source:match("^%[=*%[", pos)
+        if not opener then
+          fail(l, c, "invalid long string delimiter")
+        else
+        end
+        long_body(opener, "string")
+        emit("string")
+      elseif ((triple == ">>>") or (triple == "<<>") or (triple == ">><")) then
+        fail(l, c, ("unsupported operator " .. triple))
+      else
+        local op
+        if symbols[triple] then
+          op = triple
+        elseif symbols[pair] then
+          op = pair
+        else
+          op = ch
+        end
+        local text = symbols[op]
+        if not text then
+          fail(l, c, ("unsupported symbol " .. string.format("%q", ch)))
+        else
+        end
+        skip(#op)
+        emit("symbol", text)
+      end
+      if not ch:match("%s") then
+        occupied_line = line
+      else
+      end
+    end
+    table.insert(tokens, {kind = "eof", text = "", file = file, start = pos, stop = (pos - 1), line = line, col = col, end_line = line, end_col = col})
+    return tokens, edits
+  end
+  return {lex = lex}
+end
+package.preload["src.picorewrite"] = package.preload["src.picorewrite"] or function(...)
+  local _local_231_ = require("src.parser")
+  local parse = _local_231_.parse
+  local function rewrite(source, tokens, edits)
+    local _, nodes = parse(tokens, true)
+    local spellings = {}
+    local occupied = {}
+    for i, t in ipairs(tokens) do
+      occupied[t.text] = true
+      local next_token = tokens[(i + 1)]
+      local _232_
+      if ((t.kind == "number") and (t.text:sub(1, 1) == "-")) then
+        if (next_token and (next_token.text == "(")) then
+          _232_ = (" " .. t.text)
+        else
+          _232_ = ("(" .. t.text .. ")")
+        end
+      elseif ((t.kind == "number") and next_token and (next_token.start == (t.stop + 1)) and next_token.text:match("^[%a_]")) then
+        _232_ = (t.text .. " ")
+      else
+        _232_ = t.text
+      end
+      spellings[i] = _232_
+    end
+    local function temp(role)
+      local n = ("__p8_" .. role)
+      while occupied[n] do
+        n = (n .. "_")
+      end
+      return n
+    end
+    local base = temp("base")
+    local key = temp("key")
+    local function prepend(i, text)
+      spellings[i] = (text .. spellings[i])
+      return nil
+    end
+    local function append(i, text)
+      spellings[i] = (spellings[i] .. text)
+      return nil
+    end
+    local function compound(s)
+      local lhs = s.lhs
+      local simple = (lhs.tag == "name")
+      local slot
+      if simple then
+        slot = lhs.name
+      elseif (lhs.tag == "field") then
+        slot = (base .. "." .. lhs.name)
+      else
+        slot = (base .. "[" .. key .. "]")
+      end
+      if not simple then
+        prepend(lhs.first, (" do local " .. base .. "="))
+        local sep = (lhs.base.last + 1)
+        if (lhs.tag == "field") then
+          spellings[sep] = ("; " .. base .. ".")
+        else
+          spellings[sep] = ("; local " .. key .. "=")
+          spellings[lhs.last] = ("; " .. slot)
+        end
+      else
+      end
+      spellings[s.operator] = (" = " .. slot .. " " .. s.op .. " (")
+      local function _238_()
+        if simple then
+          return ");"
+        else
+          return ") end;"
+        end
+      end
+      return append(s.last, _238_())
+    end
+    for _0, s in ipairs(nodes) do
+      local t = tokens[s.first]
+      local last = tokens[s.last]
+      if ((last.end_line or last.line) > t.line) then
+        error(string.format("%s:%d:%d: error: shorthand must occupy one line", t.file, t.line, t.col), 0)
+      else
+      end
+      local case_240_ = s.tag
+      if (case_240_ == "compound") then
+        compound(s)
+      elseif (case_240_ == "shortprint") then
+        spellings[s.first] = " print("
+        append(s.last, ");")
+      elseif (case_240_ == "then-keyword") then
+        spellings[s.first] = "then"
+      elseif (case_240_ == "if") then
+        append(s.branches[1].cond.last, " then ")
+        append(s.last, " end;")
+      elseif (case_240_ == "while") then
+        append(s.cond.last, " do ")
+        append(s.last, " end;")
+      else
+      end
+    end
+    local changes = {}
+    for _0, e in ipairs(edits) do
+      local text
+      if ((e.first > 1) and (source:sub((e.first - 1), (e.first - 1)) == "-") and (e.text:sub(1, 2) == "--")) then
+        text = (" " .. e.text)
+      else
+        text = e.text
+      end
+      table.insert(changes, {first = e.first, last = e.last, text = text})
+    end
+    for i, t in ipairs(tokens) do
+      local text = spellings[i]
+      if (source:sub(t.start, t.stop) ~= text) then
+        table.insert(changes, {first = t.start, last = t.stop, text = text})
+      else
+      end
+    end
+    local function _244_(a, b)
+      return (a.first < b.first)
+    end
+    table.sort(changes, _244_)
+    local out = {}
+    local pos = 1
+    for _0, e in ipairs(changes) do
+      table.insert(out, source:sub(pos, (e.first - 1)))
+      table.insert(out, e.text)
+      pos = (e.last + 1)
+    end
+    table.insert(out, source:sub(pos))
+    return table.concat(out)
+  end
+  return {rewrite = rewrite}
+end
+local _local_249_ = require("src.importer")
+local convert = _local_249_.convert
+local usage = "usage: phase8 <entry.lua> [-o <out.lua>] [--path <dir>] [--shims] [--lowercase] [--no-bundle]\n       phase8 <cart.p8|source.pico.lua> [-o <out.lua>]\n       phase8 --to-lua <source.lua> [-o <out.lua>]\n       phase8 build\n       phase8 run [entry]"
 local function die(msg)
   return error(("phase8:1:1: error: " .. msg), 0)
 end
 local function main(args)
   local entry = nil
   local output = nil
+  local reverse = false
   local i = 1
   local opts = {paths = {}}
   while (i <= #args) do
@@ -1577,7 +2173,7 @@ local function main(args)
       if ((a == "-o") or (a == "--path")) then
         i = (i + 1)
         local v = args[i]
-        if (not v or (v:sub(1, 1) == "-")) then
+        if (not v or ((v:sub(1, 1) == "-") and not ((a == "-o") and (v == "-")))) then
           die((a .. " needs a path"))
         else
         end
@@ -1586,6 +2182,8 @@ local function main(args)
         else
           table.insert(opts.paths, v)
         end
+      elseif (a == "--to-lua") then
+        reverse = true
       elseif (a == "--shims") then
         opts.shims = true
       elseif (a == "--lowercase") then
@@ -1605,45 +2203,79 @@ local function main(args)
     end
     i = (i + 1)
   end
-  if not (entry and output) then
+  if not entry then
     die(usage)
   else
   end
-  local code, warnings = compile(entry, opts)
+  local path = entry:lower()
+  if (path:match("%.p8$") or path:match("%.pico%.lua$") or path:match("%.png$")) then
+    reverse = true
+  else
+  end
+  if (reverse and ((#opts.paths > 0) or opts.shims or opts.lowercase or opts.no_bundle)) then
+    die("--path, --shims, --lowercase and --no-bundle apply only when compiling to PICO-8")
+  else
+  end
+  if (output == entry) then
+    die("input and output must be different files")
+  else
+  end
+  local code, warnings
+  if reverse then
+    code, warnings = convert(entry)
+  else
+    code, warnings = compile(entry, opts)
+  end
   for _, msg in ipairs(warnings) do
     io.stderr:write(msg, "\n")
   end
-  local f, err = io.open(output, "wb")
-  if not f then
-    die(err)
+  if (not output or (output == "-")) then
+    local ok, err = io.stdout:write(code)
+    if not ok then
+      return die(err)
+    else
+      return nil
+    end
   else
-  end
-  local ok, write_err = f:write(code)
-  local closed, close_err = f:close()
-  if not (ok and closed) then
-    return die((write_err or close_err))
-  else
-    return nil
+    local f, err = io.open(output, "wb")
+    if not f then
+      die(err)
+    else
+    end
+    local ok, write_err = f:write(code)
+    local closed, close_err = f:close()
+    if not (ok and closed) then
+      return die((write_err or close_err))
+    else
+      return nil
+    end
   end
 end
 if ((1 == #arg) and ((arg[1] == "--help") or (arg[1] == "-h"))) then
   return print(usage)
-elseif (arg[1] == "run") then
-  if (2 ~= #arg) then
-    io.stderr:write(usage, "\n")
-    return os.exit(2)
+elseif ((arg[1] == "run") or (arg[1] == "build")) then
+  local command
+  if (#arg == 1) then
+    command = ("phase8-run --project " .. arg[1])
+  elseif ((arg[1] == "run") and (#arg == 2)) then
+    command = ("phase8-run '" .. string.gsub(arg[2], "'", "'\\''") .. "'")
   else
-    local quoted = string.gsub(arg[2], "'", "'\\''")
-    local ok, _, status = os.execute(("phase8-run '" .. quoted .. "'"))
-    local function _183_(...)
-      if ok then
-        return 0
-      else
-        return (status or 1)
-      end
-    end
-    return os.exit(_183_(...))
+    command = nil
   end
+  if not command then
+    io.stderr:write(usage, "\n")
+    os.exit(2)
+  else
+  end
+  local ok, _, status = os.execute(command)
+  local function _265_(...)
+    if ok then
+      return 0
+    else
+      return (status or 1)
+    end
+  end
+  return os.exit(_265_(...))
 else
   local ok, err = pcall(main, arg)
   if not ok then

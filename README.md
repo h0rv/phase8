@@ -24,6 +24,27 @@ phase8 main.lua -o game.pico.lua
 
 Phase8 includes the modules your game imports by name. Add another module directory with `--path DIR`. Native libraries and desktop APIs aren’t available on the console; see the [compatibility notes](docs/compatibility.md).
 
+## Start from a PICO-8 cartridge
+
+```sh
+phase8 game.p8 -o main.lua
+```
+
+This extracts the cartridge’s Lua section and translates PICO-8 syntax. It keeps console calls such as `spr()` and `btn()`. A `.pico.lua` input also selects this direction. For native source named `game.lua`, use `phase8 --to-lua game.lua -o main.lua`.
+
+## Build a project
+
+Save this as `phase8.ini` in the game directory:
+
+```ini
+entry=main.fnl
+output=game.p8
+processor=shrinko8
+stats=true
+```
+
+`phase8 build` writes the cartridge. `phase8 run` builds and opens it. Only `entry` is required. See [Package a cartridge](https://horv.co/phase8/package.html) for defaults, tool setup and custom processors.
+
 ## Package a cartridge
 
 Phase8 leaves its output unminified. A `.p8` cartridge is the file you open in PICO-8. With [uv](https://docs.astral.sh/uv/) installed, run [shrinko8](https://github.com/thisismypassport/shrinko8) to build the cartridge:

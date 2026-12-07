@@ -1,0 +1,7 @@
+bkr
+14
+12
+6
+-4
+if (x != y) a[b()] += 1; ? 5 ^^ 3
+#include "not-a-file.lua"

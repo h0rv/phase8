@@ -24,13 +24,35 @@
 (local unary {"not" true "-" true "#" true "~" true})
 (local terminator {"end" true "until" true "else" true "elseif" true})
 
-(fn parse [tokens]
+(local compound {"+=" "+"
+                 "-=" "-"
+                 "*=" "*"
+                 "/=" "/"
+                 "\\=" "//"
+                 "%=" "%"
+                 "^=" "^"
+                 "..=" ".."
+                 "&=" "&"
+                 "|=" "|"
+                 "^^=" "~"
+                 "<<=" "<<"
+                 ">>=" ">>"})
+
+(fn parse [tokens ?pico]
+  ;; In Pico mode also return the nodes that need source edits, inside out.
+  (local rewrites [])
+  (var line-limit nil)
+  (local eof (. tokens (length tokens)))
+
+  (fn mark [n] (table.insert rewrites n) n)
+
   (var i 1)
   (var loops 0)
   (var allow-dots true) ; the main chunk is variadic
 
   (fn peek [?ahead]
-    (. tokens (math.min (+ i (or ?ahead 0)) (length tokens))))
+    (local t (. tokens (math.min (+ i (or ?ahead 0)) (length tokens))))
+    (if (and line-limit (> t.line line-limit)) eof t))
 
   (fn text [] (. (peek) :text))
 
@@ -55,7 +77,8 @@
 
   ;; global and goto were ordinary names before 5.5 and 5.2 respectively.
 
-  (fn identifier? [t] (or (= t.kind :name) (= t.text :global) (= t.text :goto)))
+  (fn identifier? [t]
+    (or (= t.kind :name) (= t.text :global) (and (not ?pico) (= t.text :goto))))
 
   (fn ident []
     (if (identifier? (peek)) (take) (fail "expected identifier")))
@@ -85,7 +108,9 @@
         (if (eat "...")
             (do
               (set vararg true)
-              (when (identifier? (peek)) (set varname (name)))
+              (when (identifier? (peek))
+                (when ?pico (fail "named varargs are not supported in PICO-8"))
+                (set varname (name)))
               (set more false))
             (do
               (table.insert params (name))
@@ -171,7 +196,11 @@
   (set expr (fn [?minimum]
               (local first i)
               (var left (if (. unary (text))
-                            (let [op (take)
+                            (let [t (peek)
+                                  op (take)
+                                  _ (when (and ?pico (= op "~")
+                                               (not= t.start t.stop))
+                                      (fail "'^^' is a binary operator" first))
                                   right (expr 11)]
                               (node :unary first {: op :operator first : right}))
                             (primary)))
@@ -185,6 +214,8 @@
 
   (fn attr []
     (when (eat "<")
+      (when ?pico
+        (fail "declaration attributes are not supported in PICO-8" (- i 1)))
       (local pos i)
       (local a (ident))
       (when (not (or (= a :close) (= a :const)))
@@ -243,23 +274,83 @@
           (need :end)
           (node :forin first {: names :values vals : body}))))
 
-  (fn branch [] (local cond (expr)) (need :then) {: cond :body (block)})
+  (fn short? [first cond]
+    (and ?pico (= cond.tag :paren) (not= (. (peek) :kind) :eof)
+         (= (. tokens first :line) (. (peek) :line))))
+
+  (fn then-keyword []
+    (if (and ?pico (eat :do)) (mark (node :then-keyword (- i 1) {}))
+        (need :then)))
 
   (fn ifstmt [first]
-    (local branches [(branch)])
-    (while (eat :elseif) (table.insert branches (branch)))
+    (local cond (expr))
+    (local short
+           (and (not= (text) :then) (not= (text) :do) (short? first cond)))
+    (local old line-limit)
+    (if short (set line-limit (. tokens first :line)) (then-keyword))
+    (local branches [{: cond :body (block)}])
+    (while (and (not short) (eat :elseif))
+      (local c (expr))
+      (then-keyword)
+      (table.insert branches {:cond c :body (block)}))
+    (when (and short (= (text) :elseif))
+      (fail "elseif in shorthand if is unsupported"))
     (local otherwise (when (eat :else) (block)))
-    (need :end)
-    (node :if first {: branches : otherwise}))
+    (if short (set line-limit old) (need :end))
+    (local n (node :if first {: branches : otherwise}))
+    (when short (mark n))
+    n)
+
+  (fn whilestmt [first]
+    (local cond (expr))
+    (local short (and (not= (text) :do) (short? first cond)))
+    (local old line-limit)
+    (if short (set line-limit (. tokens first :line)) (need :do))
+    (local body (loop-body))
+    (if short (set line-limit old) (need :end))
+    (local n (node :while first {: cond : body}))
+    (when short (mark n))
+    n)
+
+  (fn printstmt [first]
+    (local old line-limit)
+    (set line-limit (. tokens first :line))
+    (local vals (if (= (. (peek) :kind) :eof) [] (exprs)))
+    (when (not= (. (peek) :kind) :eof)
+      (fail "'?' must end the line"))
+    (set line-limit old)
+    (mark (node :shortprint first {:values vals})))
 
   (fn target [e]
     (when (not (or (= e.tag :name) (= e.tag :field) (= e.tag :index)))
       (fail "invalid assignment target" e.first))
     e)
 
+  ;; Without an enclosing line-scoped form, f on one line and (g)() on
+  ;; the next could be one RHS or two statements. Require an explicit ';'.
+
+  (fn can-take-call? [e]
+    (var tail e)
+    (while (or (= tail.tag :binary) (= tail.tag :unary)) (set tail tail.right))
+    (or (= tail.tag :name) (= tail.tag :field) (= tail.tag :index)
+        (= tail.tag :call) (= tail.tag :paren)))
+
   (fn assign-or-call [first]
     (local e (prefix))
-    (if (and (= e.tag :call) (not= (text) ",") (not= (text) "="))
+    (if (and ?pico (. compound (text)))
+        (let [lhs (target e)
+              operator i
+              old line-limit]
+          (when (not= (. tokens first :line) (. (peek) :line))
+            (fail "compound assignment must occupy one line"))
+          (local op (. compound (take)))
+          (set line-limit (. tokens first :line))
+          (local rhs (expr))
+          (set line-limit old)
+          (when (and (not old) (= (text) "(") (can-take-call? rhs))
+            (fail "ambiguous call after compound assignment; use a semicolon"))
+          (mark (node :compound first {: lhs : operator : op : rhs})))
+        (and (= e.tag :call) (not= (text) ",") (not= (text) "="))
         (node :callstmt first {:expr e})
         (let [targets [(target e)]]
           (while (eat ",")
@@ -273,7 +364,7 @@
   (fn statement []
     (local first i)
     (if (eat :local) (declaration first :local)
-        (and (= (text) :global)
+        (and (not ?pico) (= (text) :global)
              (let [t (peek 1)]
                (or (identifier? t) (= t.text "*") (= t.text "<")
                    (= t.text :function))))
@@ -282,9 +373,7 @@
           (declaration first :global)) (= (text) :function)
         (funcstmt first) (eat :if) (ifstmt first) (eat :for) (forstmt first)
         (eat :do) (let [body (block)] (need :end) (node :do first {: body}))
-        (eat :while) (let [cond (expr)] (need :do) (local body (loop-body))
-                      (need :end)
-                      (node :while first {: cond : body}))
+        (eat :while) (whilestmt first) (and ?pico (eat "?")) (printstmt first)
         (eat :repeat)
         (let [body (loop-body)]
           (need :until)
@@ -315,6 +404,6 @@
   (local stmts (block))
   (when (not= (. (peek) :kind) :eof)
     (fail "unexpected block terminator"))
-  stmts)
+  (if ?pico (values stmts rewrites) stmts))
 
 {: parse}

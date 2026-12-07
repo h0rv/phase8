@@ -1,11 +1,13 @@
 (local {: compile} (require :src.bundler))
+(local {: convert} (require :src.importer))
 (local usage
-       "usage: phase8 <entry.lua> -o <out.lua> [--path <dir>] [--shims] [--lowercase] [--no-bundle]\n       phase8 run <entry>")
+       "usage: phase8 <entry.lua> [-o <out.lua>] [--path <dir>] [--shims] [--lowercase] [--no-bundle]\n       phase8 <cart.p8|source.pico.lua> [-o <out.lua>]\n       phase8 --to-lua <source.lua> [-o <out.lua>]\n       phase8 build\n       phase8 run [entry]")
 
 (fn die [msg] (error (.. "phase8:1:1: error: " msg) 0))
 (fn main [args]
   (var entry nil)
   (var output nil)
+  (var reverse false)
   (var i 1)
   (local opts {:paths []})
   (while (<= i (length args))
@@ -14,10 +16,14 @@
         (where (or "-o" "--path")) (do
                                      (set i (+ i 1))
                                      (let [v (. args i)]
-                                       (when (or (not v) (= (v:sub 1 1) "-"))
+                                       (when (or (not v)
+                                                 (and (= (v:sub 1 1) "-")
+                                                      (not (and (= a "-o")
+                                                                (= v "-")))))
                                          (die (.. a " needs a path")))
                                        (if (= a "-o") (set output v)
                                            (table.insert opts.paths v))))
+        "--to-lua" (set reverse true)
         "--shims" (set opts.shims true)
         "--lowercase" (set opts.lowercase true)
         "--no-bundle" (set opts.no_bundle true)
@@ -25,23 +31,34 @@
               entry (die (.. "unexpected argument: " a))
               (set entry a))))
     (set i (+ i 1)))
-  (when (not (and entry output)) (die usage))
-  (let [(code warnings) (compile entry opts)]
-    (each [_ msg (ipairs warnings)] (io.stderr:write msg "\n"))
-    (let [(f err) (io.open output :wb)]
-      (when (not f) (die err))
-      (let [(ok write-err) (f:write code)
-            (closed close-err) (f:close)]
-        (when (not (and ok closed)) (die (or write-err close-err)))))))
+  (when (not entry) (die usage))
+  (local path (entry:lower))
+  (when (or (path:match "%.p8$") (path:match "%.pico%.lua$")
+            (path:match "%.png$"))
+    (set reverse true))
+  (when (and reverse (or (> (length opts.paths) 0) opts.shims opts.lowercase
+                         opts.no_bundle))
+    (die "--path, --shims, --lowercase and --no-bundle apply only when compiling to PICO-8"))
+  (when (= output entry) (die "input and output must be different files"))
+  (local (code warnings) (if reverse (convert entry) (compile entry opts)))
+  (each [_ msg (ipairs warnings)] (io.stderr:write msg "\n"))
+  (if (or (not output) (= output "-"))
+      (let [(ok err) (io.stdout:write code)] (when (not ok) (die err)))
+      (let [(f err) (io.open output :wb)]
+        (when (not f) (die err))
+        (let [(ok write-err) (f:write code)
+              (closed close-err) (f:close)]
+          (when (not (and ok closed)) (die (or write-err close-err)))))))
 
 (if (and (= 1 (length arg)) (or (= (. arg 1) "--help") (= (. arg 1) "-h")))
     (print usage)
-    (= (. arg 1) :run)
-    (if (not= 2 (length arg)) (do
-                                (io.stderr:write usage "\n")
-                                (os.exit 2))
-        (let [quoted (string.gsub (. arg 2) "'" "'\\''")
-              (ok _ status) (os.execute (.. "phase8-run '" quoted "'"))]
-          (os.exit (if ok 0 (or status 1)))))
+    (or (= (. arg 1) :run) (= (. arg 1) :build))
+    (let [command (if (= (length arg) 1) (.. "phase8-run --project " (. arg 1))
+                      (and (= (. arg 1) :run) (= (length arg) 2))
+                      (.. "phase8-run '" (string.gsub (. arg 2) "'" "'\\''")
+                          "'"))]
+      (when (not command) (io.stderr:write usage "\n") (os.exit 2))
+      (let [(ok _ status) (os.execute command)]
+        (os.exit (if ok 0 (or status 1)))))
     (let [(ok err) (pcall main arg)]
       (when (not ok) (io.stderr:write (tostring err) "\n") (os.exit 1))))

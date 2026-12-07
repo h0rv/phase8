@@ -1,36 +1,132 @@
 #!/usr/bin/env bash
-# Compile one entry file and open a temporary text cartridge.
+# Build a code-only project cartridge, or play an entry without a manifest.
 set -euo pipefail
-usage() { echo 'Usage: phase8-run <main.lua|main.tl|main.fnl|main.moon|main.yue|main.luau|main.ts>' >&2; }
+usage() { echo 'Usage: phase8-run <entry> | phase8-run --project build|run'; }
+die() { echo "phase8-run: $*" >&2; exit 1; }
+trim() {
+  local s=$1
+  s=${s#"${s%%[![:space:]]*}"}
+  printf '%s' "${s%"${s##*[![:space:]]}"}"
+}
+read_project() {
+  local file=$PWD/phase8.ini line key value seen=' ' n=0
+  [[ -f $file ]] || die 'no phase8.ini in the current directory'
+  while IFS= read -r line || [[ -n $line ]]; do
+    n=$((n+1))
+    line=$(trim "$line")
+    case $line in ''|'#'*|';'*) continue ;; esac
+    [[ $line == *=* ]] || die "phase8.ini:$n: expected key=value"
+    key=$(trim "${line%%=*}"); value=$(trim "${line#*=}")
+    case $key in entry|output|processor|stats) ;; *) die "phase8.ini:$n: unknown key '$key'" ;; esac
+    [[ $seen != *" $key "* ]] || die "phase8.ini:$n: duplicate key '$key'"
+    seen+="$key "
+    [[ -n $value ]] || die "phase8.ini:$n: empty $key"
+    case $key in
+      entry) entry=$value ;;
+      output) output=$value ;;
+      processor) processor=$value ;;
+      stats) case $value in true|false) stats=$value ;; *) die 'stats must be true or false' ;; esac ;;
+    esac
+  done < "$file"
+  [[ -n $entry ]] || die 'phase8.ini: entry is required'
+  [[ $output == *.p8 ]] || die 'output must end in .p8'
+  [[ $output == /* ]] || output=$PWD/$output
+  [[ ! $output -ef $entry && ! $output -ef $file ]] || die 'output would overwrite the entry or phase8.ini'
+  [[ ! -e $output || -f $output ]] || die 'output is not a regular file'
+}
+select_player() {
+  if [[ -n ${PHASE8_PLAYER:-} ]]; then console=("$PHASE8_PLAYER")
+  elif [[ -n ${PICO8:-} ]]; then console=("$PICO8" -run)
+  elif [[ -n ${FAKE08:-} ]]; then console=("$FAKE08")
+  elif command -v pico8 >/dev/null; then console=(pico8 -run)
+  elif command -v FAKE08 >/dev/null; then console=(FAKE08)
+  else die 'No player found. Install PICO-8 or the FAKE-08 desktop player: https://horv.co/phase8/tools.html'
+  fi
+  command -v "${console[0]}" >/dev/null || die "Player not found: ${console[0]}"
+}
+compile_entry() {
+  local project name lua=$work/main.lua
+  project=$(dirname "$entry"); name=${entry##*/}
+  if [[ $entry == *.[pP][iI][cC][oO].[lL][uU][aA] ]]; then
+    native=true
+    cp "$entry" "$generated"
+    return
+  fi
+  case ${name##*.} in
+    lua) lua=$entry ;;
+    tl) (cd "$project" && tl gen --gen-target 5.3 --gen-compat off "./$name" -o "$lua") ;;
+    fnl) fennel --compile "$entry" > "$lua" ;;
+    moon) moonc -p "$entry" > "$lua" ;;
+    yue) yue --target 5.1 -o "$lua" "$entry" ;;
+    luau) darklua process --config "$project/darklua.json" "$entry" "$lua" ;;
+    ts) (cd "$project" && ./node_modules/.bin/tstl -p tsconfig.json --outDir "$work/ts")
+        cp "$work/ts/${name%.ts}.lua" "$lua" ;;
+    *) die "unsupported entry: $name" ;;
+  esac
+  phase8 "$lua" --path "$project" -o "$generated"
+}
+shrinko8() { uv tool run --from shrinko==1.2.7.6 shrinko8 "$@"; }
+lines() { awk 'END {print NR}' "$1"; }
+report_lua() {
+  local counts tokens n
+  counts=$(shrinko8 --input-count --parsable-count --no-count-compress "$2")
+  tokens=$(printf '%s\n' "$counts" | awk -F: '$1=="count" && $2=="input" && $3=="tokens" {print $4}')
+  [[ $tokens =~ ^[0-9]+$ ]] || die "no valid shrinko8 token count for $1"
+  n=$(lines "$2")
+  printf '%s (PICO-8 Lua): %s lines, %s tokens\n' "$1" "$n" "$tokens"
+}
+
+mode=explicit
+entry='' output=game.p8 processor=none stats=false
 if [[ ${1:-} == --help ]]; then usage; exit 0; fi
-if [[ $# != 1 || ! -f $1 ]]; then usage; exit 2; fi
-if [[ -n ${PHASE8_PLAYER:-} ]]; then console=("$PHASE8_PLAYER")
-elif [[ -n ${PICO8:-} ]]; then console=("$PICO8" -run)
-elif [[ -n ${FAKE08:-} ]]; then console=("$FAKE08")
-elif command -v pico8 >/dev/null; then console=(pico8 -run)
-elif command -v FAKE08 >/dev/null; then console=(FAKE08)
-else echo 'No player found. Install PICO-8 or the FAKE-08 desktop player: https://horv.co/phase8/tools.html' >&2; exit 1
+if [[ ${1:-} == --project ]]; then
+  [[ $# == 2 && ( $2 == build || $2 == run ) ]] || { usage >&2; exit 2; }
+  mode=$2
+  read_project
+else
+  [[ $# == 1 ]] || { usage >&2; exit 2; }
+  entry=$1
 fi
-command -v "${console[0]}" >/dev/null || { echo "Player not found: ${console[0]}" >&2; exit 1; }
-project=$(cd "$(dirname "$1")" && pwd)
-name=$(basename "$1")
-entry=$project/$name
+[[ $entry == /* ]] || entry=$PWD/$entry
+[[ -f $entry ]] || die "entry not found: $entry"
+if [[ $mode == explicit ]]; then select_player; fi
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
-lua=$work/main.lua
-case ${name##*.} in
-  lua) lua=$entry ;;
-  tl) (cd "$project" && tl gen --gen-target 5.3 --gen-compat off "./$name" -o "$lua") ;;
-  fnl) fennel --compile "$entry" > "$lua" ;;
-  moon) moonc -p "$entry" > "$lua" ;;
-  yue) yue --target 5.1 -o "$lua" "$entry" ;;
-  luau) darklua process --config "$project/darklua.json" "$entry" "$lua" ;;
-  ts) (cd "$project" && ./node_modules/.bin/tstl -p tsconfig.json --outDir "$work")
-      lua=$work/${name%.ts}.lua ;;
-  *) usage; exit 2 ;;
+staged=
+cleanup() { rm -rf "$work"; if [[ -n $staged ]]; then rm -f "$staged"; fi; }
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
+generated=$work/generated.lua
+processed=$work/processed.lua
+native=false
+compile_entry
+if [[ $stats == true ]]; then
+  if [[ $native == true ]]; then report_lua 'source entry' "$entry"
+  else
+    source_lines=$(lines "$entry")
+    printf 'source (%s entry): %s lines; PICO-8 tokens not applicable\n' "${entry##*.}" "$source_lines"
+  fi
+  report_lua generated "$generated"
+fi
+case $processor in
+  none) processed=$generated ;;
+  shrinko8) shrinko8 --lint --minify-safe-only "$generated" "$processed" ;;
+  *) program=$(type -P -- "$processor") || die "processor executable not found: $processor"
+     "$program" "$generated" "$processed" ;;
 esac
-phase8 "$lua" --path "$project" -o "$work/code.lua"
-# A code-only text cartridge needs no compressor or external assets.
-{ printf '%s\n' 'pico-8 cartridge // http://www.pico-8.com' 'version 42' '__lua__';
-  cat "$work/code.lua"; } > "$work/game.p8"
-"${console[@]}" "$work/game.p8"
+[[ -f $processed ]] || die 'processor did not produce an output file'
+if [[ $stats == true ]]; then report_lua processed "$processed"; fi
+if [[ $mode == explicit ]]; then
+  output=$work/game.p8
+  staged=$output
+else
+  # Stage on the output filesystem so replacement is a single rename.
+  staged=$(mktemp "${output%/*}/.phase8.XXXXXXXX")
+fi
+{ printf '%s\n' 'pico-8 cartridge // http://www.pico-8.com' 'version 42' '__lua__'; cat "$processed"; } > "$staged"
+if [[ $mode != explicit ]]; then
+  mv -f "$staged" "$output"
+  staged=
+  printf 'Built %s\n' "$output"
+fi
+if [[ $mode == run ]]; then select_player; fi
+if [[ $mode != build ]]; then "${console[@]}" "$output"; fi

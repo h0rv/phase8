@@ -1,6 +1,8 @@
 // node tests/site.mjs [site-directory] [preview-directory] [--metadata]
 // Pass the directory produced by scripts/site-previews.sh to check compiler output.
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 
@@ -115,9 +117,15 @@ for (const [file, { root }] of docs) {
 const ball = docs.get('ball.html');
 assert(ball, 'missing ball.html');
 const languages = ['lua', 'teal', 'fennel', 'moonscript', 'yuescript', 'typescript', 'luau'];
-function checkCount(id, value) {
-  assert(/^\d+$/.test(value), `${id}: missing token count`);
-  if (previews) assert.equal(value, read(path.join(previews, `${id}.tokens`)).replace(/\r?\n$/, ''), `${id}: wrong token count`);
+function checkCounts(id, label) {
+  const pair = /(\d+) tokens unminified, (\d+) tokens minified\b/.exec(label);
+  assert(pair, `${id}: missing unminified and minified token counts`);
+  if (!previews) return;
+  const input = id === 'pico8' ? fileURLToPath(new URL('../examples/pico8/ball.p8', import.meta.url)) : path.join(previews, `${id}.lua`);
+  const counts = execFileSync(fileURLToPath(new URL('../scripts/shrinko8', import.meta.url)),
+    [input, '--minify-safe-only', '--input-count', '--count', '--parsable-count', '--no-count-compress'], { encoding: 'utf8' });
+  assert.equal(pair[1], /^count:input:tokens:(\d+):/m.exec(counts)?.[1], `${id}: wrong unminified token count`);
+  assert.equal(pair[2], /^count:None:tokens:(\d+):/m.exec(counts)?.[1], `${id}: wrong minified token count`);
 }
 const chooser = single(tags(ball.root, 'nav').filter(el => el.attrs.class?.split(/\s+/).includes('choices')), 'ball.html language selector');
 const choices = tags(chooser, 'a');
@@ -126,12 +134,12 @@ for (const id of ['pico8', ...languages]) {
   const panel = ball.ids.get(id);
   assert(panel, `ball.html: missing ${id} panel`);
   if (id === 'pico8') {
-    checkCount(id, /Native cartridge:\s*(\d+)\s+tokens\b/i.exec(text(panel))?.[1]);
+    checkCounts(id, text(single(tags(panel, 'p').filter(p => text(p).startsWith('Native cartridge:')), 'native token counts')));
     continue;
   }
   const preview = single(tags(panel, 'details').filter(el => tags(el, 'summary').some(s => text(s).includes('game.pico.lua'))), `${id} compiled preview`);
   const label = text(single(tags(preview, 'summary'), `${id} preview label`));
-  checkCount(id, /game\.pico\.lua\s*\(\s*(\d+)\s+tokens\s*\)/.exec(label)?.[1]);
+  checkCounts(id, label);
   const pre = single(tags(preview, 'pre'), `${id} compiled code block`);
   const output = text(single(tags(pre, 'code'), `${id} compiled code`));
   assert(output.length, `${id}: empty compiled preview`);

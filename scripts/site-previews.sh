@@ -18,5 +18,10 @@ for entry in lua/main.lua fennel/main.fnl teal/main.tl moonscript/main.moon \
   dir=${entry%/*}
   PHASE8_PREVIEW_DIR="$out" "$root/mise-tasks/cart" "$root/examples/$entry" "$out/$dir.p8"
   count_tokens "$out/$dir.lua" "$out/$dir.tokens"
+  # cart already applied shrinko8's safe minification. Count the finished cart.
+  count_tokens "$out/$dir.p8" "$out/$dir.min.tokens"
 done
-count_tokens "$root/examples/pico8/ball.p8" "$out/pico8.tokens"
+native=$root/examples/pico8/ball.p8
+"$root/scripts/shrinko8" "$native" "$out/pico8.p8" --minify-safe-only
+count_tokens "$native" "$out/pico8.tokens"
+count_tokens "$out/pico8.p8" "$out/pico8.min.tokens"

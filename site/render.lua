@@ -138,15 +138,19 @@ for _,g in ipairs(choices) do
   write(id .. '.html','<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' .. redirect_title .. ' · phase8</title><meta name="description" content="' .. descriptions.ball .. '"><link rel="canonical" href="' .. base .. 'ball.html"><meta property="og:title" content="' .. redirect_title .. '"><meta property="og:description" content="' .. descriptions.ball .. '"><meta property="og:url" content="' .. base .. url .. '"><meta property="og:type" content="website"><meta property="og:image" content="' .. base .. 'phase8-lockup.png"><meta property="og:image:alt" content="phase8"><meta http-equiv="refresh" content="0;url=' .. url .. '"></head><body><a href="' .. url .. '">' .. redirect_title .. '</a></body></html>\n')
   tabs[#tabs+1] = '<a href="#' .. id .. '">' .. name .. '</a>'
   local text = raw('examples/' .. id .. '/' .. file)
-  local count = assert(read(previews .. '/' .. id .. '.tokens'):match('^%d+$')) .. ' tokens'
+  local prefix = previews .. '/' .. id
+  local before = assert(read(prefix .. '.tokens'):match('^%d+$'))
+  local after = assert(read(prefix .. '.min.tokens'):match('^%d+$'))
+  local count = before .. ' tokens unminified, ' .. after .. ' tokens minified'
   local content
   if id=='pico8' then
     content = source(assert(text:match('\n__lua__\n(.+)$'))) .. '<p>Native cartridge: ' .. count .. '. Press Ctrl+R in the PICO-8 editor to run.</p>'
   else
     content = figure(file,source(text,file)) .. shell('phase8 run ' .. file) .. '<p><a href="guide-' .. id .. '.html">' .. name .. ' setup and console API</a></p>'
     if id=='typescript' then content = content .. '<p>TypeScriptToLua emits the script variables <code>x</code> and <code>dx</code> as globals. The Lua version declares them local, which accounts for part of the difference in token count.</p>' end
+    if id=='fennel' then content = content .. '<p>Fennel compiles the three local functions and then assigns them to the PICO-8 callbacks. The Lua sample defines the callbacks directly. Even after safe minification, the Fennel output keeps those assignments, the explicit nil values and the return statements.</p>' end
     content = content .. fold('game.pico.lua (' .. count .. ')',source(raw(previews .. '/' .. id .. '.lua')))
   end
   panels[#panels+1] = '<section class="language" id="' .. id .. '"><h2><a href="' .. website .. '">' .. name .. '</a></h2>' .. content .. '</section>'
 end
-page('ball','Bouncing ball', [[<p>The ball moves two pixels per update and reverses direction 56 pixels from the center. phase8 translates <code>math.abs</code>, which measures that distance, to <code>abs</code>.</p><p>With your <a href="tools.html#player">player</a> and <a href="languages.html">language tools</a> installed, run the command under the source. Expand <code>game.pico.lua</code> to see the compiler output and its token count before minification.</p><nav class="choices" aria-label="Choose a language">]] .. table.concat(tabs,' ') .. '</nav><div class="languages">' .. table.concat(panels) .. '</div>')
+page('ball','Bouncing ball', [[<p>The ball moves two pixels per update and reverses direction 56 pixels from the center. phase8 translates <code>math.abs</code>, which measures that distance, to <code>abs</code>.</p><p>With your <a href="tools.html#player">player</a> and <a href="languages.html">language tools</a> installed, run the command under the source. Each section shows the token count before and after shrinko8 safe minification. Expand <code>game.pico.lua</code> to see the unminified compiler output.</p><nav class="choices" aria-label="Choose a language">]] .. table.concat(tabs,' ') .. '</nav><div class="languages">' .. table.concat(panels) .. '</div>')
