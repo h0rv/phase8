@@ -1,0 +1,13 @@
+local x, dx
+
+global _init = ->
+  x, dx = 8, 2
+
+global _update = ->
+  x += dx
+  if x >= 120 or x <= 8
+    dx = -dx
+
+global _draw = ->
+  cls 1
+  circfill x, 64, 3, 10

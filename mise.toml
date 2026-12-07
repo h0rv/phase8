@@ -3,6 +3,8 @@
 lua = ["5.4.9", "5.5.1"]
 shellcheck = "0.11.0"
 python = "3.13.18"
+node = "22.23.3"
+"github:seaofvoices/darklua" = "0.19.0"
 
 [tools."http:fennel"]
 version = "1.6.1"
@@ -80,6 +82,16 @@ mv rocks/bin/*.src.rock .
 install_rock ./*.src.rock
 '''
 
+# Build Yue with its bundled Lua and expose only the compiler executable.
+[tools."http:yuescript"]
+version = "0.34.3"
+url = "https://codeload.github.com/pigpigyyy/Yuescript/tar.gz/refs/tags/v{{ version }}"
+checksum = "sha256:d779acea3261e712b9f2b47126f284e6ffd516e8ea9edec7eea4aedeb4ddc0ee"
+format = "tar.gz"
+strip_components = 1
+bin_path = "bin/release"
+postinstall = 'cd "$MISE_TOOL_INSTALL_PATH" && make -j2 release'
+
 [tools."http:shrinko8"]
 version = "c5e9977500f611742b933345b8224fb7be2ac382"
 url = "https://codeload.github.com/thisismypassport/shrinko8/tar.gz/{{ version }}"
@@ -127,7 +139,8 @@ run = '''
 set -eu
 set -- {{vars.fnl_files}}
 fennel-ls --lint "$@"
-fennel --globals-only 'arg,assert,error,io,ipairs,load,math,os,pairs,pcall,print,rawset,require,setmetatable,string,table,tonumber,tostring,type' --compile "$@" >/dev/null
+fennel --globals-only 'arg,assert,error,io,ipairs,load,math,os,pairs,pcall,print,rawset,require,setmetatable,string,table,tonumber,tostring,type' --compile src/*.fnl tests/run.fnl tests/unit/*.fnl tests/fixtures/*/*.fnl >/dev/null
+fennel --globals-only 'cls,circfill' --compile examples/fennel/*.fnl >/dev/null
 shellcheck tests/*.sh mise-tasks/cart
 '''
 
@@ -176,7 +189,7 @@ cp assets/lua_pico_8.png assets/phase8-lockup.png site/style.css _site/
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 lua dist/phase8.lua examples/lua/main.lua -o "$tmp/game.pico.lua"
 shrinko8.py "$tmp/game.pico.lua" --count --parsable-count > "$tmp/before"
-shrinko8.py "$tmp/game.pico.lua" "$tmp/clock.p8" --lint --minify-safe-only --count --parsable-count > "$tmp/after"
+shrinko8.py "$tmp/game.pico.lua" "$tmp/ball.p8" --lint --minify-safe-only --count --parsable-count > "$tmp/after"
 lua site/render.lua "$tmp/before" "$tmp/after" _site
 '''
 

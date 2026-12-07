@@ -98,10 +98,10 @@ for host in fennel standalone; do
     esac
   done
 done
-# Build and execute the exact sources displayed in the four language guides.
+# Run every guide's cartridge for two complete trips across the screen.
 for entry in examples/*/main.*; do
-  "$root/mise-tasks/cart" "$entry" "$work/clock.p8"
-  "$python" "$shrink" "$work/clock.p8" "$work/clock.lua"
-  env -i PATH="$PATH" LC_ALL=C z8lua "$fixtures/clock-driver.lua" "$work/clock.lua"
+  "$root/mise-tasks/cart" "$entry" "$work/ball.p8"
+  "$python" "$shrink" "$work/ball.p8" "$work/ball.lua"
+  env -i PATH="$PATH" LC_ALL=C z8lua "$fixtures/ball-driver.lua" "$work/ball.lua"
 done
-printf 'Tiers 2 to 5 and all four documentation starters passed.\n'
+printf 'Tiers 2 to 5 and the language examples passed.\n'

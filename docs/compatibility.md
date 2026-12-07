@@ -4,7 +4,7 @@ Phase8 translates syntax and the library calls listed in the [spec](SPEC.md). It
 
 ## Other Lua dialects
 
-Teal, Fennel and MoonScript have tested starters in `examples/`. [YueScript](https://yuescript.org/) also emits Lua, but it is not part of the test suite. Check its generated code and dependencies before using it in a game. [Luau](https://luau.org/) normally targets its own VM. Phase8 cannot read Luau type annotations or Luau bytecode directly.
+[The language examples](../examples/) cover Lua, Teal, Fennel, MoonScript, YueScript, TypeScriptToLua and Luau with darklua. All seven starters run in FAKE-08. That verifies the shown programs, not every language feature or library. TypeScript code must not rely on browser or Node APIs. The Luau example lowers type annotations and compound assignments to standard Lua; it does not convert Luau bytecode or provide Roblox engine services.
 
 ## Numbers
 

@@ -1,10 +1,12 @@
-frames = 0
+x, dx = 8, 2
 
 export _init = ->
-  frames = 0
+  x, dx = 8, 2
 
 export _update = ->
-  frames = (frames + 1) % 1800
+  x += dx
+  dx = -dx if x >= 120 or x <= 8
 
 export _draw = ->
-  print math.floor(frames / 30)
+  cls 1
+  circfill x, 64, 3, 10

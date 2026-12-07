@@ -1,13 +1,20 @@
-local frames: integer
+global cls: function(integer)
+global circfill: function(integer, integer, integer, integer)
+
+local x, dx: integer, integer
 
 function _init()
-   frames = 0
+   x, dx = 8, 2
 end
 
 function _update()
-   frames = (frames + 1) % 1800
+   x = x + dx
+   if x >= 120 or x <= 8 then
+      dx = -dx
+   end
 end
 
 function _draw()
-   print(math.floor(frames / 30))
+   cls(1)
+   circfill(x, 64, 3, 10)
 end

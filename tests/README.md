@@ -8,7 +8,10 @@ mise run e2e
 mise run fake08
 ```
 
-Mise installs the frontend compilers, shrinko8 and z8lua at the versions in `mise.toml`. The suite compiles the same two-module bouncing game from [Teal](fixtures/teal), [Fennel](fixtures/fennel) and [MoonScript](fixtures/moon). It checks the positions through two bounces and a restart. It also builds a [plain Lua 5.5 game](fixtures/runtime) and generates four stress modules with 42 live locals each.
+Mise pins the toolchain in `mise.toml`. The TypeScript starter uses npm to install TypeScriptToLua from its lockfile into a temporary directory. That build needs registry access or a populated npm cache.
+
+The suite packages each of the seven [language examples](../examples/) and runs the extracted cart code through z8lua. It checks the drawing calls across two round trips and a restart. The separate FAKE-08 replay checks the rendered pixels on both bounces.
+ The suite compiles the same two-module bouncing game from [Teal](fixtures/teal), [Fennel](fixtures/fennel) and [MoonScript](fixtures/moon). It checks the positions through two bounces and a restart. It also builds a [plain Lua 5.5 game](fixtures/runtime) and generates four stress modules with 42 live locals each.
 
 The suite runs each fixture through the Fennel source and the standalone Lua compiler. It compares their output and checks that a fresh compiler build matches the shipped file. It runs the standalone compiler outside the repository with empty Lua module search paths.
 

@@ -46,3 +46,8 @@ lua "$root/dist/phase8.lua" probe.lua -o probe.out.lua
 python3 "$shrink" probe.out.lua probe.p8 --lint --count --minify-safe-only
 ./replay "$PWD/probe.p8" fixedpoint
 ./replay "$src/carts/ld45.p8" upstream
+for entry in "$root"/examples/*/main.*; do
+  printf 'Replaying %s\n' "${entry#"$root"/}"
+  "$root/mise-tasks/cart" "$entry" "$work/ball.p8"
+  ./replay "$work/ball.p8" ball
+done

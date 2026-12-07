@@ -4,6 +4,8 @@
 
 Write a game in standard Lua and compile it for PICO-8. Phase8 accepts handwritten Lua or the Lua output of another compiler.
 
+[Read the documentation](https://horv.co/phase8/).
+
 ## Install and run
 
 Install the CLI from this checkout with LuaRocks for Lua 5.4 or 5.5:
@@ -13,7 +15,7 @@ luarocks make phase8-scm-1.rockspec
 phase8 main.lua -o game.pico.lua
 ```
 
-`main.lua` is your entry file. See the one-file clock starters for [`_init`, `_update` and `_draw` in Lua](examples/lua/main.lua), [Teal (typed Lua)](examples/teal/main.tl), [Fennel](examples/fennel/main.fnl) and [MoonScript](examples/moonscript/main.moon). For the last three, compile to Lua first, then run phase8.
+`main.lua` is your entry file. For languages other than Lua, run the language compiler first. Phase8 takes the generated Lua, not the original syntax or bytecode.
 
 Phase8 includes the modules your game imports by name. Add another module directory with `--path DIR`. Native libraries and desktop APIs aren’t available on the console; see the [compatibility notes](docs/compatibility.md).
 
@@ -29,11 +31,16 @@ Compare the input and output counts against PICO-8’s 8,192-token limit. To ins
 
 ## Develop and run the examples
 
-From a checkout, install [mise](https://mise.jdx.dev/) and your system’s C/C++ build tools, then run `mise trust && mise install`. The `cart` task runs the appropriate frontend, phase8 and shrinko8 in sequence:
+Each starter draws the same yellow ball and bounces it across the screen. Choose [Lua](examples/lua), [Teal (typed Lua)](examples/teal), [Fennel](examples/fennel), [MoonScript](examples/moonscript), [YueScript](examples/yuescript), [TypeScript](examples/typescript) or [Luau](examples/luau).
+
+From a checkout, install [mise](https://mise.jdx.dev/) and your system’s C/C++ build tools. To build and package the Teal example:
 
 ```sh
-mise run cart tests/fixtures/teal/main.tl bounce.p8
+mise trust && mise install
+mise run cart examples/teal/main.tl ball.p8
 ```
+
+Open `ball.p8` in PICO-8. Run `mise run serve` for a guide to each starter and separate pages on modules, cartridge size and runtime limits.
 
 | Command | Purpose |
 | --- | --- |

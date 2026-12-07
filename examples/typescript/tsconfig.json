@@ -1,0 +1,15 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "noEmitOnError": true,
+    "lib": ["ES2015"],
+    "types": []
+  },
+  "tstl": {
+    "luaTarget": "5.3",
+    "noHeader": true,
+    "noImplicitSelf": true,
+    "luaLibImport": "require-minimal"
+  },
+  "files": ["pico8.d.ts", "main.ts"]
+}

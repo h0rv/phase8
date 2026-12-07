@@ -2,6 +2,34 @@
 
 lockfile_version = 5
 
+[[tools."github:seaofvoices/darklua"]]
+version = "0.19.0"
+backend = "github:seaofvoices/darklua"
+specifiers = ["0.19.0"]
+
+[tools."github:seaofvoices/darklua"."platforms.linux-arm64"]
+checksum = "sha256:b308a5724b4781e89fbac42bd5906342d9ea0374961d64b8b5f0681bba2cdcac"
+checksum_source = "mise-versions"
+url = "https://github.com/seaofvoices/darklua/releases/download/v0.19.0/darklua-linux-aarch64.zip"
+url_api = "https://api.github.com/repos/seaofvoices/darklua/releases/assets/444055989"
+
+[tools."github:seaofvoices/darklua"."platforms.linux-x64"]
+checksum = "sha256:353b7a7772cec97994fd991fb3c143b39654ff154bd6dabfd7abf9fbe9ab7ea8"
+checksum_source = "mise-versions"
+url = "https://github.com/seaofvoices/darklua/releases/download/v0.19.0/darklua-linux-x86_64.zip"
+url_api = "https://api.github.com/repos/seaofvoices/darklua/releases/assets/444055684"
+
+[tools."github:seaofvoices/darklua"."platforms.macos-arm64"]
+checksum = "sha256:b97be3d771dd82c11134af96fb8ed48f4163740eacc1f32eeda735074f51e59b"
+url = "https://github.com/seaofvoices/darklua/releases/download/v0.19.0/darklua-macos-aarch64.zip"
+url_api = "https://api.github.com/repos/seaofvoices/darklua/releases/assets/444055805"
+
+[tools."github:seaofvoices/darklua"."platforms.macos-x64"]
+checksum = "sha256:bb364f898e83e8204d56b6d6d9e6edd8c391300dd4a82cd06e4d36d1f0a66b1a"
+checksum_source = "mise-versions"
+url = "https://github.com/seaofvoices/darklua/releases/download/v0.19.0/darklua-macos-x86_64.zip"
+url_api = "https://api.github.com/repos/seaofvoices/darklua/releases/assets/444055949"
+
 [[tools."http:fennel"]]
 version = "1.6.1"
 backend = "http:fennel"
@@ -163,6 +191,31 @@ url = "https://codeload.github.com/teal-language/tl/tar.gz/refs/tags/v0.24.8"
 checksum = "sha256:8d7a143fd67d71dca5dad132a0e1443be6c013c54de2884adf4f3ed3b2cef022"
 url = "https://codeload.github.com/teal-language/tl/tar.gz/refs/tags/v0.24.8"
 
+[[tools."http:yuescript"]]
+version = "0.34.3"
+backend = "http:yuescript"
+specifiers = ["0.34.3"]
+
+[tools."http:yuescript".options]
+format = "tar.gz"
+strip_components = "1"
+
+[tools."http:yuescript"."platforms.linux-arm64"]
+checksum = "sha256:d779acea3261e712b9f2b47126f284e6ffd516e8ea9edec7eea4aedeb4ddc0ee"
+url = "https://codeload.github.com/pigpigyyy/Yuescript/tar.gz/refs/tags/v0.34.3"
+
+[tools."http:yuescript"."platforms.linux-x64"]
+checksum = "sha256:d779acea3261e712b9f2b47126f284e6ffd516e8ea9edec7eea4aedeb4ddc0ee"
+url = "https://codeload.github.com/pigpigyyy/Yuescript/tar.gz/refs/tags/v0.34.3"
+
+[tools."http:yuescript"."platforms.macos-arm64"]
+checksum = "sha256:d779acea3261e712b9f2b47126f284e6ffd516e8ea9edec7eea4aedeb4ddc0ee"
+url = "https://codeload.github.com/pigpigyyy/Yuescript/tar.gz/refs/tags/v0.34.3"
+
+[tools."http:yuescript"."platforms.macos-x64"]
+checksum = "sha256:d779acea3261e712b9f2b47126f284e6ffd516e8ea9edec7eea4aedeb4ddc0ee"
+url = "https://codeload.github.com/pigpigyyy/Yuescript/tar.gz/refs/tags/v0.34.3"
+
 [[tools."http:z8lua"]]
 version = "4a7089ea55556aef95a82a618d7bf19c1be1b568"
 backend = "http:z8lua"
@@ -229,6 +282,27 @@ url = "https://www.lua.org/ftp/lua-5.5.1.tar.gz"
 [tools.lua."platforms.macos-x64"]
 checksum = "sha256:1c4b4068d67061f2a2231ad2b5422e77acea1487ea9890f6320af614f4373dce"
 url = "https://www.lua.org/ftp/lua-5.5.1.tar.gz"
+
+[[tools.node]]
+version = "22.23.3"
+backend = "core:node"
+specifiers = ["22.23.3"]
+
+[tools.node."platforms.linux-arm64"]
+checksum = "sha256:5ced2d48d1d7198739b7f86804de0171aefb6823b684b12341d3321afc3cb0b2"
+url = "https://nodejs.org/dist/v22.23.3/node-v22.23.3-linux-arm64.tar.gz"
+
+[tools.node."platforms.linux-x64"]
+checksum = "sha256:1084aa36196bba4c3a5e69a1ee388a6e4ff729dad09445fbcd434b28fe3c24af"
+url = "https://nodejs.org/dist/v22.23.3/node-v22.23.3-linux-x64.tar.gz"
+
+[tools.node."platforms.macos-arm64"]
+checksum = "sha256:23b25245dcfb9af7262f8ff142e9e2e0af025368117329e7a7458a51e5922f53"
+url = "https://nodejs.org/dist/v22.23.3/node-v22.23.3-darwin-arm64.tar.gz"
+
+[tools.node."platforms.macos-x64"]
+checksum = "sha256:8a677b0219178efd6eb0e475457c4afb452b521a92f6e67845a73bd85727f2a8"
+url = "https://nodejs.org/dist/v22.23.3/node-v22.23.3-darwin-x64.tar.gz"
 
 [[tools.python]]
 version = "3.13.18"

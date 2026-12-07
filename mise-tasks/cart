@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-#MISE description="Build and lint a .p8 cart from a Lua, Fennel, Teal or MoonScript entry"
+#MISE description="Build and lint a .p8 cartridge from a game entry file"
 set -euo pipefail
 if [[ $# -lt 1 || $# -gt 2 ]]; then
-  echo 'usage: mise run cart <main.lua|main.fnl|main.tl|main.moon> [out.p8]' >&2
+  echo 'usage: mise run cart <entry.lua|.fnl|.tl|.moon|.yue|.ts|.luau> [out.p8]' >&2
   exit 2
 fi
+root=$(cd "$(dirname "$0")/.." && pwd)
 entry=$1
 out=${2:-${entry%.*}.p8}
 [[ -f $entry && $out == *.p8 ]] || { echo 'Expected an existing entry file and a .p8 output path.' >&2; exit 2; }
@@ -14,7 +15,13 @@ trap 'rm -rf "$work"' EXIT
 ext=${entry##*.}
 case $ext in
   lua) ;;
-  fnl|tl|moon)
+  ts)
+    # Use the project's locked compiler without changing its source directory.
+    cp "$project/package.json" "$project/package-lock.json" "$work/"
+    npm ci --prefix "$work" --include=dev --ignore-scripts --no-audit --no-fund
+    "$work/node_modules/.bin/tstl" -p "$project/tsconfig.json" --outDir "$work/input"
+    entry=$work/input/$(basename "$entry" .ts).lua ;;
+  fnl|tl|moon|luau|yue)
     # Keep the module layout. Plain Lua dependencies can stay in the source tree.
     (cd "$project"
      find . -type f -name "*.$ext" -print0 > "$work/sources"
@@ -25,12 +32,14 @@ case $ext in
          fnl) fennel --compile "$src" > "$dest" ;;
          tl) tl gen --gen-target 5.3 --gen-compat off "$src" -o "$dest" ;;
          moon) moonc -p "$src" > "$dest" ;;
+         yue) yue --target 5.1 -o "$dest" "$src" ;;
+         luau) darklua process --config "$project/darklua.json" "$src" "$dest" ;;
        esac
      done < "$work/sources")
     entry=$work/input/$(basename "$entry" ".$ext").lua ;;
   *) echo "Unsupported source extension: $ext" >&2; exit 2 ;;
 esac
-lua dist/phase8.lua "$entry" --path "$project" -o "$work/cart.lua"
+lua "$root/dist/phase8.lua" "$entry" --path "$project" -o "$work/cart.lua"
 python3 "$(command -v shrinko8.py)" "$work/cart.lua" "$work/cart.p8" --lint --input-count --count --minify-safe-only
 cp "$work/cart.p8" "$out"
 printf 'Wrote %s\n' "$out"

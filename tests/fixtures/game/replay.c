@@ -59,6 +59,27 @@ static void play(void) {
     tick(RETRO_DEVICE_ID_JOYPAD_LEFT); scene(44, 96, 1);
     puts("Beacon run: initial scene, four right steps, pickup, release and left step passed.");
 }
+/* A 30 Hz cart can show the same image on consecutive video callbacks. */
+static void ball(void) {
+    for (int i = 0; i < 8; ++i) tick(IDLE);
+    int prev = -1, dx = 2, turns = 0;
+    for (int i = 0; i < 260; ++i) {
+        tick(IDLE);
+        int left = 0;
+        while (left < 128 && screen[64][left] != 0xff64) ++left;
+        int x = left + 3;
+        if (x < 8 || x > 120) { fputs("Ball missing or out of bounds\n", stderr); exit(1); }
+        for (int col = 0; col < 128; ++col)
+            pixel(col, 64, col >= left && col <= x+3 ? 0xff64 : 0x194a);
+        if (prev >= 0 && prev != x) {
+            if (x != prev + dx) { fputs("Unexpected ball movement\n", stderr); exit(1); }
+            if (x == 8 || x == 120) { dx = -dx; ++turns; }
+        }
+        prev = x;
+    }
+    if (turns < 2) { fputs("Did not bounce off both edges\n", stderr); exit(1); }
+    puts("Ball crossed the screen and bounced off both edges.");
+}
 static void upstream(void) {
     for (int i = 0; i < 16; ++i) tick(IDLE);
     /* ld45.p8 draws sprite 48 at (0,52). Its top row starts with
@@ -81,6 +102,7 @@ int main(int argc, char **argv) {
     struct retro_system_av_info av;
     retro_get_system_av_info(&av);
     if (!strcmp(argv[2], "game")) play();
+    else if (!strcmp(argv[2], "ball")) ball();
     else if (!strcmp(argv[2], "upstream")) upstream();
     else if (!strcmp(argv[2], "fixedpoint")) {
         for (int i = 0; i < 8; ++i) tick(IDLE);

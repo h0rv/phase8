@@ -1,10 +1,11 @@
-(var frames 0)
+(var x 8)
+(var dx 2)
 
-(global _init (fn [] (set frames 0)))
-(global _update (fn []
-                  (set frames (% (+ frames 1) 1800))))
+(global _init (fn [] (set (x dx) (values 8 2))))
+(global _update
+        (fn []
+          (set x (+ x dx))
+          (when (or (>= x 120) (<= x 8)) (set dx (- dx)))))
 
-(global _draw (fn []
-                (print (math.floor (/ frames 30)))))
-
+(global _draw (fn [] (cls 1) (circfill x 64 3 10)))
 (values)
