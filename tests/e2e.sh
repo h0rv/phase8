@@ -98,4 +98,10 @@ for host in fennel standalone; do
     esac
   done
 done
-printf 'Tiers 2 to 5 passed.\n'
+# Build and execute the exact sources displayed in the four language guides.
+for entry in examples/*/main.*; do
+  "$root/mise-tasks/cart" "$entry" "$work/clock.p8"
+  "$python" "$shrink" "$work/clock.p8" "$work/clock.lua"
+  env -i PATH="$PATH" LC_ALL=C z8lua "$fixtures/clock-driver.lua" "$work/clock.lua"
+done
+printf 'Tiers 2 to 5 and all four documentation starters passed.\n'

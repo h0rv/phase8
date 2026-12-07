@@ -104,7 +104,7 @@ postinstall = 'cd "$MISE_TOOL_INSTALL_PATH" && make z8lua MYCFLAGS= MYLDFLAGS= M
 PHASE8_FAKE08_REVISION = "814991a2571ad3970e386cef48f3b148aa1c27b9"
 
 [vars]
-fnl_files = "src/*.fnl tests/run.fnl tests/unit/*.fnl tests/fixtures/*/*.fnl"
+fnl_files = "src/*.fnl tests/run.fnl tests/unit/*.fnl tests/fixtures/*/*.fnl examples/fennel/*.fnl"
 bootstrap = "{ printf '%s\\n' '#!/usr/bin/env lua'; fennel --require-as-include --compile src/cli.fnl; }"
 
 [tasks.fmt]
@@ -167,18 +167,17 @@ description = "Replay a generated game and an upstream cart in FAKE-08"
 run = "bash tests/fake08.sh"
 
 [tasks.site]
-description = "Build the static landing page and its downloads in _site/"
+description = "Build the static language guides in _site/"
 run = '''
 set -eu
 mkdir -p _site
-cp assets/lua_pico_8.png assets/phase8-lockup.png site/style.css dist/phase8.lua _site/
-stats=$(mktemp -d); trap 'rm -rf "$stats"' EXIT
-luarocks make --tree="$stats/rocks" phase8-scm-1.rockspec
-(cd _site && luarocks pack --tree="$stats/rocks" phase8)
-lua dist/phase8.lua tests/fixtures/game/main.lua -o _site/beacon.lua
-shrinko8.py _site/beacon.lua --count --parsable-count > "$stats/before"
-shrinko8.py _site/beacon.lua _site/beacon.p8 --lint --minify-safe-only --count --parsable-count > "$stats/after"
-lua site/render.lua "$stats/before" "$stats/after" > _site/index.html
+rm -f _site/beacon.p8 _site/beacon.lua _site/phase8.lua _site/phase8-scm-1.all.rock
+cp assets/lua_pico_8.png assets/phase8-lockup.png site/style.css _site/
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+lua dist/phase8.lua examples/lua/main.lua -o "$tmp/game.pico.lua"
+shrinko8.py "$tmp/game.pico.lua" --count --parsable-count > "$tmp/before"
+shrinko8.py "$tmp/game.pico.lua" "$tmp/clock.p8" --lint --minify-safe-only --count --parsable-count > "$tmp/after"
+lua site/render.lua "$tmp/before" "$tmp/after" _site
 '''
 
 [tasks.serve]

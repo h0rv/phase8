@@ -2,7 +2,7 @@
 
 # Lua for PICO-8
 
-Phase8 is a CLI that translates standard Lua to PICO-8 Lua. It resolves static `require` calls and bundles the modules into one source file. The input can be handwritten Lua or the output of another compiler.
+Write a game in standard Lua and compile it for PICO-8. Phase8 accepts handwritten Lua or the Lua output of another compiler.
 
 ## Install and run
 
@@ -13,13 +13,13 @@ luarocks make phase8-scm-1.rockspec
 phase8 main.lua -o game.pico.lua
 ```
 
-`main.lua` is your entry file. Define the PICO-8 hooks there. A call to `require("game.physics")` includes `game/physics.lua` or `game/physics/init.lua` relative to the entry directory. Use `--path DIR` to add a module directory. Only Lua source that can run on PICO-8 can be bundled; native libraries and desktop APIs are not provided. See the [compatibility notes](docs/compatibility.md).
+`main.lua` is your entry file. See the one-file clock starters for [`_init`, `_update` and `_draw` in Lua](examples/lua/main.lua), [Teal (typed Lua)](examples/teal/main.tl), [Fennel](examples/fennel/main.fnl) and [MoonScript](examples/moonscript/main.moon). For the last three, compile to Lua first, then run phase8.
 
-To use [Fennel](tests/fixtures/fennel), [Teal](tests/fixtures/teal) or [MoonScript](tests/fixtures/moon), compile the game and its dependencies to Lua first. Phase8 runs **after** the language compiler. The standalone [phase8.lua](dist/phase8.lua) is the same CLI and can also be run with `lua dist/phase8.lua`.
+Phase8 includes the modules your game imports by name. Add another module directory with `--path DIR`. Native libraries and desktop APIs aren’t available on the console; see the [compatibility notes](docs/compatibility.md).
 
 ## Count and package with shrinko8
 
-Phase8 leaves its output unminified. To produce a cartridge with the separate [shrinko8](https://github.com/thisismypassport/shrinko8) tool:
+Phase8 leaves its output unminified. A `.p8` cartridge is the file you open in PICO-8. To build one with the separate [shrinko8](https://github.com/thisismypassport/shrinko8) tool:
 
 ```sh
 shrinko8.py game.pico.lua game.p8 --lint --minify-safe-only --input-count --count

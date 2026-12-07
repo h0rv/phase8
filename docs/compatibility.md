@@ -2,6 +2,10 @@
 
 Phase8 translates syntax and the library calls listed in the [spec](SPEC.md). It does not implement a desktop Lua VM inside the cartridge.
 
+## Other Lua dialects
+
+Teal, Fennel and MoonScript have tested starters in `examples/`. [YueScript](https://yuescript.org/) also emits Lua, but it is not part of the test suite. Check its generated code and dependencies before using it in a game. [Luau](https://luau.org/) normally targets its own VM. Phase8 cannot read Luau type annotations or Luau bytecode directly.
+
 ## Numbers
 
 PICO-8 uses signed 16.16 fixed point numbers. The smallest positive step is `1/65536`. On the pinned z8lua runtime, `32767 + 1` wraps to `-32768`, `1 >> 1` is `0.5`, and `-2 >> 1` is `-1`. Use `x // 2` in the source when you want floor division rather than a bit shift. Warnings about out-of-range literals do not detect overflow in later computations.
