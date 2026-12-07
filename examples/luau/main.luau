@@ -8,7 +8,7 @@ end
 
 function _update()
   x += dx
-  if x >= 120 or x <= 8 then
+  if math.abs(x - 64) >= 56 then
     dx = -dx
   end
 end

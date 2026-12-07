@@ -5,7 +5,7 @@ global _init = ->
 
 global _update = ->
   x += dx
-  if x >= 120 or x <= 8
+  if math.abs(x - 64) >= 56
     dx = -dx
 
 global _draw = ->

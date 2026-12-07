@@ -1,5 +1,5 @@
 -- Build static pages from the source files that the replay suite runs.
-local out = assert(arg[1])
+local out, previews = assert(arg[1]), assert(arg[2])
 local guides = {
   {'lua','Lua','main.lua'},
   {'teal','Teal','main.tl'},
@@ -96,12 +96,16 @@ local function panel(id, name, content)
   f:write('<!doctype html><html lang="en"><meta charset="utf-8"><title>Bouncing ball</title><meta http-equiv="refresh" content="0;url=' .. url .. '"><a href="' .. url .. '">Bouncing ball in ' .. name .. '</a></html>'); f:close()
   return '<section class="language" id="' .. id .. '"><nav class="choices" aria-label="Choose a language">' .. table.concat(tabs,' ') .. '</nav><h2><a href="' .. websites[id] .. '">' .. name .. '</a></h2>' .. content .. '</section>'
 end
-local panels = {panel('pico8','PICO-8 Lua',source(native) .. '<p>Press Ctrl+R in the PICO-8 editor to run.</p>')}
+local function token_count(id)
+  return assert(read(previews .. '/' .. id .. '.tokens'):match('^%d+$')) .. ' tokens'
+end
+local panels = {panel('pico8','PICO-8 Lua',source(native) .. '<p>Native cartridge: ' .. token_count('pico8') .. '. Press Ctrl+R in the PICO-8 editor to run.</p>')}
 require('site.languages')(page,read,code,source,shell,json,escape,out,choices)
 for _, g in ipairs(guides) do
   local dir,name,file = table.unpack(g)
   local path = 'examples/' .. dir .. '/' .. file
   local body = '<figure><figcaption>' .. file .. '</figcaption>' .. source(read(path)) .. '</figure>' .. shell('phase8 run ' .. file) .. '<p><a href="guide-' .. dir .. '.html">' .. name .. ' setup and console API</a></p>'
-  panels[#panels+1] = panel(dir,name,body)
+  local compiled = '<details><summary>game.pico.lua (' .. token_count(dir) .. ')</summary>' .. source(read(previews .. '/' .. dir .. '.lua')) .. '</details>'
+  panels[#panels+1] = panel(dir,name,body .. compiled)
 end
-page('ball','Bouncing ball', [[<p class="lead">Draw a yellow ball that bounces across a dark blue screen.</p><p><code>_init</code> sets the starting position and speed. Each time PICO-8 calls <code>_update</code>, the ball moves two pixels. It reverses direction at x = 8 and x = 120. In <code>_draw</code>, clear the screen and draw a circle at the new position.</p><div class="languages">]] .. table.concat(panels) .. '</div>')
+page('ball','Bouncing ball', [[<p class="lead">Draw a yellow ball that bounces across a dark blue screen.</p><p><code>_init</code> sets the starting position and speed. Each time PICO-8 calls <code>_update</code>, the ball moves two pixels. It reverses direction 56 pixels from the center. Phase8 translates <code>math.abs</code>, which measures that distance, to the PICO-8 function <code>abs</code>. In <code>_draw</code>, clear the screen and draw a circle at the new position.</p><div class="languages">]] .. table.concat(panels) .. '</div>')

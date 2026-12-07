@@ -8,7 +8,7 @@ function _init(): void {
 
 function _update(): void {
     x += dx;
-    if (x >= 120 || x <= 8) {
+    if (Math.abs(x - 64) >= 56) {
         dx = -dx;
     }
 }

@@ -3,7 +3,7 @@
 lua = ["5.4.9", "5.5.1"]
 shellcheck = "0.11.0"
 uv = "0.13.0"
-node = "22.23.3"
+node = "26.14.0"
 "github:seaofvoices/darklua" = "0.19.0"
 
 [tools."http:fennel"]
@@ -131,7 +131,7 @@ set -eu
 set -- {{vars.fnl_files}}
 fennel-ls --lint "$@"
 fennel --globals-only 'arg,assert,error,io,ipairs,load,math,os,pairs,pcall,print,rawset,require,setmetatable,string,table,tonumber,tostring,type' --compile src/*.fnl tests/run.fnl tests/unit/*.fnl tests/fixtures/*/*.fnl >/dev/null
-fennel --globals-only 'cls,circfill' --compile examples/fennel/*.fnl >/dev/null
+fennel --globals-only 'cls,circfill,math' --compile examples/fennel/*.fnl >/dev/null
 shellcheck tests/*.sh mise-tasks/cart bin/phase8-run
 '''
 
@@ -177,7 +177,9 @@ set -eu
 mkdir -p _site/files
 rm -f _site/beacon.p8 _site/beacon.lua _site/phase8.lua _site/phase8-scm-1.all.rock
 cp assets/lua_pico_8.png assets/phase8-lockup.png site/style.css site/copy.js _site/
-lua site/render.lua _site
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+bash scripts/site-previews.sh "$tmp"
+lua site/render.lua _site "$tmp"
 '''
 
 [tasks.serve]

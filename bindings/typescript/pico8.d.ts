@@ -1,18 +1,6 @@
 /// <reference types="@typescript-to-lua/language-extensions" />
 /** @noSelfInFile */
 
-// PICO-8 0.2.7 cartridge globals. Reference: https://www.lexaloffle.com/dl/docs/pico-8_manual.html
-// Release details: https://www.lexaloffle.com/dl/docs/pico-8_changelog.txt
-// Copy into the cart project and include in tsconfig.files. Use lib: ["ES2015"] without DOM or host Lua types.
-// The reference above is type-only and is shipped as a dependency of typescript-to-lua.
-// Numbers are PICO-8 fixed point, not JavaScript doubles. Native index arguments are
-// one-based unless the API specifies otherwise. TSTL adjusts TS array subscripts only.
-// Destructure LuaMultiReturn calls directly. Use LuaIterable results in for...of loops.
-// Implement optional hooks as global functions in a script (no import/export), e.g.
-// function _draw(): void { cls(); }. Use _init, _draw and either _update or _update60.
-// These names are not declared here: the console calls your functions, not vice versa.
-
-// System. This is the cart API, not the interactive command prompt.
 declare function load(filename: string, breadcrumb?: string, parameters?: string): void;
 declare function ls(directory?: string): string[] | undefined;
 declare function dir(directory?: string): string[] | undefined;
@@ -36,7 +24,6 @@ declare function extcmd(command: string, p1?: number | string, p2?: number): voi
 declare function menuitem(index: number | undefined, label?: string,
     callback?: (this: void, buttons: number) => boolean | void): void;
 
-// Graphics. Draw-state setters can return the previous state.
 declare function camera(): LuaMultiReturn<[number, number]>;
 declare function camera(x: number, y: number): LuaMultiReturn<[number, number]>;
 declare function clip(): LuaMultiReturn<[number, number, number, number]>;
@@ -75,7 +62,6 @@ declare function spr(sprite: number, x: number, y: number, w?: number, h?: numbe
 declare function sspr(sx: number, sy: number, sw: number, sh: number, dx: number, dy: number,
     dw?: number, dh?: number, flipX?: boolean, flipY?: boolean): void;
 
-// Map, input, sound.
 declare function map(tileX?: number, tileY?: number, x?: number, y?: number, w?: number, h?: number, layers?: number): void;
 declare const mapdraw: typeof map;
 declare function mget(x: number, y: number): number;
@@ -87,11 +73,9 @@ declare function btn(): number;
 declare function btn(button: number, player?: number): boolean;
 declare function btnp(): number;
 declare function btnp(button: number, player?: number): boolean;
-// Playback returns the chosen channel. Stop/release commands need not start a sound.
 declare function sfx(sound: number, channel?: number, offset?: number, length?: number): number | undefined;
 declare function music(pattern: number, fadeMs?: number, channelMask?: number): void;
 
-// RAM, ROM, persistent storage and GPIO.
 declare function peek(address: number): number;
 declare function peek(address: number, count: number): LuaMultiReturn<number[]>;
 declare function peek2(address: number): number;
@@ -113,7 +97,6 @@ declare function dset(index: number, value: number): void;
 declare function serial(channel: number, address: number, length: number): number;
 declare function serial(channel: 0xff, microseconds: number): void;
 
-// Math. Angles are measured in turns; sin is negative at one quarter turn.
 declare function max(x: number, y: number): number;
 declare function min(x: number, y: number): number;
 declare function mid(x: number, y: number, z: number): number;
@@ -139,7 +122,6 @@ declare function lshr(x: number, bits: number): number;
 declare function rotl(x: number, bits: number): number;
 declare function rotr(x: number, bits: number): number;
 
-// Strings. ord and sub take native (one-based) character positions.
 declare function tostr(value?: unknown, flags?: number | boolean): string;
 declare function tonum(value: number | boolean): number;
 declare function tonum(value: unknown, flags: 4 | 5 | 6 | 7): number;
@@ -152,8 +134,6 @@ declare function split(text: string, separator: string | number | undefined, con
 declare function split(text: string, separator?: string | number, convertNumbers?: boolean): (string | number)[];
 declare function type(value: unknown): "nil" | "boolean" | "number" | "string" | "table" | "function" | "thread" | "userdata";
 
-// Dense arrays and Lua tables. pairs/ipairs return native keys, including one-based
-// array indices. Write `for (const [k, v] of pairs(table))` to avoid boxing each pair.
 declare function add<T>(items: T[], value: T, index?: number): T;
 declare function del<T>(items: T[], value: T): T | undefined;
 declare function deli<T>(items: T[], index?: number): T | undefined;
@@ -172,7 +152,6 @@ declare function unpack<T>(items: readonly T[], first: number, last?: number): L
 declare function select(index: "#", ...args: unknown[]): number;
 declare function select<T extends unknown[]>(index: number, ...args: T): LuaMultiReturn<T[number][]>;
 
-// Metatables, raw access and coroutines. No general-purpose Lua standard library.
 declare function setmetatable<T extends object>(table: T, meta: object | undefined): T;
 declare function getmetatable(table: object): unknown;
 declare function rawget<T extends object, K extends keyof T>(table: T, key: K): T[K] | undefined;
@@ -186,6 +165,5 @@ declare function coresume(thread: Pico8Coroutine, ...args: unknown[]): LuaMultiR
 declare function costatus(thread: Pico8Coroutine): "running" | "suspended" | "normal" | "dead";
 declare function trace(message?: string, skip?: number): string;
 declare function trace(thread: Pico8Coroutine, message?: string, skip?: number): string;
-// `yield` is reserved in strict TypeScript. This name emits a direct call to yield.
 /** @customName yield */
 declare function pico8Yield(...values: unknown[]): LuaMultiReturn<unknown[]>;
