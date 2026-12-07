@@ -29,10 +29,10 @@ Phase8 includes the modules your game imports by name. Add another module direct
 Phase8 leaves its output unminified. A `.p8` cartridge is the file you open in PICO-8. With [uv](https://docs.astral.sh/uv/) installed, run [shrinko8](https://github.com/thisismypassport/shrinko8) to build the cartridge:
 
 ```sh
-uvx --from shrinko==1.2.7.6 shrinko8 game.pico.lua game.p8 --lint --minify-safe-only --input-count --count
+uv tool run --from shrinko shrinko8 game.pico.lua game.p8 --count
 ```
 
-Compare the input and output counts against PICO-8’s 8,192-token limit. To inspect code size without changing the file, omit the output file and use `--count`.
+Check the output against PICO-8’s 8,192-token limit. Add `--lint --minify-safe-only --input-count` to check the code and compare sizes before and after minification. To inspect code size without changing the file, omit the output file and use `--count`.
 
 ## Run a game
 

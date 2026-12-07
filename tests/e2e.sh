@@ -42,7 +42,7 @@ printf 'Prepared fixtures: %s\n' "${names[*]}"
 [[ $mode != --fixtures-only ]] || exit 0
 shrink=$root/scripts/shrinko8
 [[ -f src/cli.fnl ]] || fail 'missing src/cli.fnl'
-for tool in "$lua" uvx z8lua; do command -v "$tool" >/dev/null || fail "missing $tool"; done
+for tool in "$lua" uv z8lua; do command -v "$tool" >/dev/null || fail "missing $tool"; done
 package() {
   local log=$3 count
   "$shrink" "$1" "$2" --lint --count --minify-safe-only --parsable-count > "$log" || { cat "$log" >&2; return 1; }

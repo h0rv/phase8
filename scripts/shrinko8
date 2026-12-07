@@ -1,2 +1,2 @@
 #!/bin/sh
-exec uvx --from 'shrinko==1.2.7.6' shrinko8 "$@"
+exec uv tool run --from 'shrinko==1.2.7.6' shrinko8 "$@"

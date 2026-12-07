@@ -9,7 +9,7 @@ case $(uname -s) in
   Linux) ext=so; flags=(platform=unix) ;;
   *) fail 'this build supports native macOS and Linux' ;;
 esac
-for tool in cc c++ git make lua uvx; do command -v "$tool" >/dev/null || fail "missing $tool"; done
+for tool in cc c++ git make lua uv; do command -v "$tool" >/dev/null || fail "missing $tool"; done
 shrink=$root/scripts/shrinko8
 if [[ ! -e $src ]]; then
   git init -q "$src"
