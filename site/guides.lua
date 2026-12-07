@@ -15,25 +15,32 @@ return function(page, source, shell, figure, raw, previews)
 <p><code>phase8 run</code> does not accept <code>--path</code>. For a project build, set <code>paths = { "vendor" }</code> in <a href="package.html#project">phase8.config.lua</a>.</p>]])
 
   page('package','Package a cartridge', [[<h2 id="project">Build a project</h2>
-<p>Save this file beside your game's <code>main.lua</code>. This example builds a code-only text cartridge, checks the code, minifies it and reports its size. It needs <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a> or an installed copy of <a href="https://github.com/thisismypassport/shrinko8">shrinko8</a>. To build without either tool, leave out both <code>processor</code> and <code>stats</code>.</p>]] .. figure('phase8.config.lua',source(raw('site/snippets/phase8.config.lua'),'phase8.config.lua')) .. shell('phase8 build') .. [[
-<p>Open <code>build/game.p8</code> in PICO-8, or use <code>phase8 run</code> to build it and launch your player. Both commands use the nearest <code>phase8.config.lua</code> in the current directory or its parents. In contrast, <code>phase8 run main.lua</code> ignores the config and plays a temporary cartridge.</p>
-<h2>Choose how to run shrinko8</h2>
-<p>shrinko8 is a separate program, not part of phase8. With the preset above, phase8 runs this command. <code>INPUT</code> is the generated PICO-8 Lua file and <code>OUTPUT</code> is where shrinko8 must write the processed Lua, not the final cartridge.</p>]] .. shell('uv tool run --from shrinko==1.2.7.6 shrinko8 --lint --minify-safe-only INPUT OUTPUT') .. [[
+<p>phase8 compiles your game and writes the <code>.p8</code> cartridge. <a href="https://github.com/thisismypassport/shrinko8">shrinko8</a> checks or minifies the generated PICO-8 Lua only if you ask. It also counts tokens when you request stats.</p>
+<p>Save this beside <code>main.lua</code>. Keep only the steps you want: <code>lint</code> checks for problems, <code>minify</code> makes the code smaller, and <code>stats</code> measures it. With all three omitted, you do not need shrinko8.</p>]] .. figure('phase8.config.lua',source(raw('site/snippets/phase8.config.lua'),'phase8.config.lua')) .. shell('phase8 build') .. [[
+<h2>What runs, in order</h2><ol>
+<li><strong>Compile.</strong> phase8 runs your language compiler if needed, then compiles and bundles the Lua into PICO-8 Lua.</li>
+<li><strong>Count before.</strong> With <code>stats = true</code>, phase8 reports the entry's line count and asks shrinko8 to count tokens in the generated code.</li>
+<li><strong>Check and minify.</strong> With both switches on, phase8 invokes shrinko8 once: <code>--lint</code> checks the generated code and <code>--minify-safe-only</code> writes a smaller version using shrinko8's safe transformations. Fewer characters need not mean fewer tokens. There is no separate obfuscation step.</li>
+<li><strong>Count after.</strong> With stats on, shrinko8 counts the tokens in the Lua that will go into the cartridge.</li>
+<li><strong>Package.</strong> phase8 writes that Lua into <code>build/game.p8</code>. Use <code>phase8 run</code> instead of <code>phase8 build</code> to open the finished cartridge in your player.</li></ol>
+<h2>The shrinko8 preset</h2>
+<p><code>processor = { preset = "shrinko8" }</code> is shorthand for enabling both lint and safe minification. It does not enable stats. For minification alone, just set <code>minify = true</code>; for checks alone, set <code>lint = true</code>.</p>
+<p>By default, install <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a>. It fetches the pinned shrinko8 version on first use. Here is the check and minify command from step 3. <code>INPUT</code> and <code>OUTPUT</code> are temporary Lua files, not cartridges.</p>]] .. shell('uv tool run --from shrinko==1.2.7.6 shrinko8 --lint --minify-safe-only INPUT OUTPUT') .. [[
 <p>If you already have <code>shrinko8</code> on PATH, add this field to the same config. phase8 runs the executable directly for both processing and stats. You do not need uv. For a project-local executable, use <code>"./tools/shrinko8"</code> instead.</p>]] .. source('tools = { shrinko8 = "shrinko8" },') .. [[
-<h2>Change the processor arguments</h2>
-<p>To lint without minifying, replace the example's <code>processor</code> field with the following. The list replaces all arguments after the executable name; phase8 does not append any flags or file paths.</p>]] .. source([[processor = {
+<h2>Customize the Lua step</h2>
+<p>To supply shrinko8 flags yourself, replace <code>lint</code> and <code>minify</code> with a <code>processor</code> field. For example, this tells shrinko8 to fold constants instead of using its full safe minifier:</p>]] .. source([[processor = {
   preset = "shrinko8",
-  args = { "--lint", "{input}", "{output}" },
+  args = { "--minify-consts-only", "{input}", "{output}" },
 },]]) .. [[
 <p>To use another tool, choose <code>command</code> instead of <code>preset</code>. For example, if your script accepts named file arguments, use:</p>]] .. source([[processor = {
   command = "./tools/process-game",
   args = { "--from", "{input}", "--to", "{output}" },
 },]]) .. [[
-<p>If your tool takes just the input and output paths in that order, omit <code>args</code>. A failed processor stops the build before phase8 replaces your cartridge. See the <a href="#config-reference">config reference</a> for the defaults and conflicts.</p>
+<p>Your tool replaces step 3. It reads PICO-8 Lua and writes PICO-8 Lua; phase8 still writes the cartridge. Omit <code>args</code> if the tool takes the input and output paths in that order. A failed processor stops the build before phase8 replaces your cartridge. See the <a href="#config-reference">config reference</a> for the defaults and conflicts.</p>
 <h2>Package Lua without a project file</h2>
 <p>To create a cartridge directly from a Lua source file, compile it first, then call shrinko8 yourself. With an installed executable, use:</p>]] .. shell('phase8 main.lua -o game.pico.lua && shrinko8 game.pico.lua game.p8') .. [[
 <h2 id="config-reference">Config reference</h2>
-<p>Return a Lua table. Only <code>entry</code> is required. Unknown fields are errors. Paths are relative to the directory containing the config unless absolute. For executables, a name without a slash is looked up on PATH; use <code>./name</code> for a file in the project root. Supply one executable name or path, not a shell command. Build only projects whose configured tools you trust.</p>
+<p><code>phase8 build</code> and <code>phase8 run</code> use the nearest <code>phase8.config.lua</code> in the current directory or its parents. <code>phase8 run main.lua</code> ignores it and opens a temporary cartridge. Return a Lua table. Only <code>entry</code> is required. Unknown fields are errors. Paths are relative to the directory containing the config unless absolute. For executables, a name without a slash is looked up on PATH; use <code>./name</code> for a file in the project root. Supply one executable name or path, not a shell command. Build only projects whose configured tools you trust.</p>
 <h3>Files and compiler options</h3><dl>
 <dt><code>entry</code> (string, required)</dt><dd>Source file to compile. Use a <a href="languages.html">supported language</a> or a native <code>.pico.lua</code> file. Native code skips compilation and cannot use compiler flags.</dd>
 <dt><code>output</code> (string, default <code>"game.p8"</code>)</dt><dd>Destination text cartridge. The name must end in <code>.p8</code>. Missing parent directories are created. The output cannot overwrite the entry or config.</dd>
