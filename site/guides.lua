@@ -19,7 +19,7 @@ return function(page, source, shell, figure, raw, previews)
 <p>Save this beside <code>main.lua</code>. If you just want a cartridge, keep only <code>entry</code>. You won't need shrinko8.</p>]] .. figure('phase8.config.lua',source(raw('site/snippets/phase8.config.lua'),'phase8.config.lua')) .. shell('phase8 build') .. [[
 <p>phase8 compiles the game. shrinko8 checks and minifies the generated Lua, counting tokens before and after. phase8 writes <code>build/game.p8</code>. Use <code>phase8 run</code> to build and play it.</p>
 <h2 id="config-reference">Full project configuration</h2>
-<p>Copy this file to your game's root and change <code>entry</code>. The comments show the defaults and alternatives.</p>]] .. figure('phase8.config.lua',source(raw('site/snippets/phase8.full.config.lua'),'phase8.config.lua')) .. [[
+<p>Only <code>entry</code> is required. Paths are relative to this file.</p><div class="config-sample">]] .. figure('phase8.config.lua',source(raw('site/snippets/phase8.full.config.lua'),'phase8.config.lua')) .. [[</div>
 <h2>Build without a project file</h2>
 <p>To compile and minify the same game by hand:</p>]] .. shell('phase8 main.lua -o game.pico.lua\nshrinko8 --lint --minify-safe-only game.pico.lua game.p8'))
 

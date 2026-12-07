@@ -119,6 +119,7 @@ const config = read(new URL('../site/snippets/phase8.config.lua', import.meta.ur
 assert(packaging && tags(packaging.root, 'pre').some(pre => text(pre) === config), 'package.html: missing verbatim phase8.config.lua');
 assert(packaging.ids.has('config-reference'), 'package.html: missing configuration reference');
 const fullConfig = read(new URL('../site/snippets/phase8.full.config.lua', import.meta.url));
+assert(fullConfig.split('\n').every(line => line.length <= 32), 'keep full config lines short enough for a phone');
 assert(tags(packaging.root, 'pre').some(pre => text(pre) === fullConfig), 'package.html: missing copyable full config');
 const runner = read(new URL('../bin/phase8-run', import.meta.url));
 function configKeys(tableName) {
