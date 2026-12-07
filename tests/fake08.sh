@@ -47,8 +47,26 @@ python3 "$shrink" probe.out.lua probe.p8 --lint --count --minify-safe-only
 ./replay "$PWD/probe.p8" fixedpoint
 ./replay "$src/carts/ld45.p8" upstream
 ./replay "$root/examples/pico8/ball.p8" ball
+# Test the installed runner from the user's own directory, not the checkout.
+(cd "$root" && luarocks make --tree="$work/rocks" phase8-scm-1.rockspec)
+export PATH="$work/rocks/bin:$PATH" PICO8="$work/test-console" REPLAY_DIR="$work"
+cat > "$PICO8" <<'CONSOLE'
+#!/usr/bin/env bash
+set -eu
+test "$1" = -run
+cd "$REPLAY_DIR"
+exec ./replay "$2" ball
+CONSOLE
+chmod +x "$PICO8"
 for entry in "$root"/examples/*/main.*; do
   printf 'Replaying %s\n' "${entry#"$root"/}"
   "$root/mise-tasks/cart" "$entry" "$work/ball.p8"
   ./replay "$work/ball.p8" ball
+  project="$work/saved files/${entry##*.}"
+  mkdir -p "$project"
+  cp "$entry" "$project/"
+  for extra in "${entry%/*}/"{package.json,tsconfig.json,pico8.d.ts,darklua.json}; do
+    if [[ -f $extra ]]; then cp "$extra" "$project/"; fi
+  done
+  (cd "$project"; if [[ -f package.json ]]; then npm install --ignore-scripts; fi; phase8-run "${entry##*/}")
 done

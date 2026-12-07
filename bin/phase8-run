@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Compile one entry file and open a temporary text cartridge in PICO-8.
+set -euo pipefail
+usage() { echo 'Usage: phase8-run <main.lua|main.tl|main.fnl|main.moon|main.yue|main.luau|main.ts>' >&2; }
+if [[ ${1:-} == --help ]]; then usage; exit 0; fi
+if [[ $# != 1 || ! -f $1 ]]; then usage; exit 2; fi
+console=${PICO8:-pico8}
+if ! command -v "$console" >/dev/null; then
+  echo 'PICO-8 not found. Put pico8 on PATH or set PICO8 to its executable path.' >&2; exit 1
+fi
+project=$(cd "$(dirname "$1")" && pwd)
+name=$(basename "$1")
+entry=$project/$name
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+lua=$work/main.lua
+case ${name##*.} in
+  lua) lua=$entry ;;
+  tl) tl gen --gen-target 5.3 --gen-compat off "$entry" -o "$lua" ;;
+  fnl) fennel --compile "$entry" > "$lua" ;;
+  moon) moonc -p "$entry" > "$lua" ;;
+  yue) yue --target 5.1 -o "$lua" "$entry" ;;
+  luau) darklua process --config "$project/darklua.json" "$entry" "$lua" ;;
+  ts) (cd "$project" && ./node_modules/.bin/tstl -p tsconfig.json --outDir "$work")
+      lua=$work/${name%.ts}.lua ;;
+  *) usage; exit 2 ;;
+esac
+phase8 "$lua" --path "$project" -o "$work/code.lua"
+# A code-only text cartridge needs no compressor or external assets.
+{ printf '%s\n' 'pico-8 cartridge // http://www.pico-8.com' 'version 42' '__lua__';
+  cat "$work/code.lua"; } > "$work/game.p8"
+"$console" -run "$work/game.p8"

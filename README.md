@@ -34,7 +34,17 @@ shrinko8.py game.pico.lua game.p8 --lint --minify-safe-only --input-count --coun
 
 Compare the input and output counts against PICO-8’s 8,192-token limit. To inspect code size without changing the file, run `shrinko8.py game.pico.lua --count`.
 
-## Develop and run the examples
+## Run a game
+
+Choose a language in the [bouncing ball example](https://horv.co/phase8/ball.html) and copy its files into your own directory. The LuaRocks install includes `phase8-run`. With Bash, the language compiler and PICO-8 installed, you can run a game from that directory. For example, with Teal installed:
+
+```sh
+phase8-run main.tl
+```
+
+Put `pico8` on your PATH or set `PICO8` to the executable path. The runner opens a temporary code-only cartridge and removes it when the console exits. It does not require mise or shrinko8. For a game written in standard Lua, you do not need a frontend compiler.
+
+## Develop phase8
 
 The [native PICO-8 Lua cartridge](examples/pico8/ball.p8) runs without phase8. Each starter draws the same yellow ball and bounces it across the screen. Choose [Lua](examples/lua), [Teal (typed Lua)](examples/teal), [Fennel](examples/fennel), [MoonScript](examples/moonscript), [YueScript](examples/yuescript), [TypeScript](examples/typescript) or [Luau](examples/luau).
 

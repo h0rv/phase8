@@ -141,7 +141,7 @@ set -- {{vars.fnl_files}}
 fennel-ls --lint "$@"
 fennel --globals-only 'arg,assert,error,io,ipairs,load,math,os,pairs,pcall,print,rawset,require,setmetatable,string,table,tonumber,tostring,type' --compile src/*.fnl tests/run.fnl tests/unit/*.fnl tests/fixtures/*/*.fnl >/dev/null
 fennel --globals-only 'cls,circfill' --compile examples/fennel/*.fnl >/dev/null
-shellcheck tests/*.sh mise-tasks/cart
+shellcheck tests/*.sh mise-tasks/cart bin/phase8-run
 '''
 
 [tasks.test]
