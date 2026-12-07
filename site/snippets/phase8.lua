@@ -1,5 +1,6 @@
 return {
   entry = "main.lua",
-  processor = "shrinko8",
+  output = "build/game.p8",
+  minify = true,
   stats = true,
 }

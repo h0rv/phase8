@@ -39,12 +39,13 @@ Save this as `phase8.lua` in the game directory:
 ```lua
 return {
   entry = "main.fnl",
-  processor = "shrinko8",
+  output = "build/game.p8",
+  minify = true,
   stats = true,
 }
 ```
 
-`phase8 build` writes the cartridge. `phase8 run` builds and opens it. Only `entry` is required. See [Package a cartridge](https://horv.co/phase8/package.html) for defaults, tool setup and custom processors.
+From the game directory or any directory inside it, `phase8 build` writes `build/game.p8`. `phase8 run` builds and opens it. Only `entry` is required. See [Package a cartridge](https://horv.co/phase8/package.html) for defaults, tool setup and custom processors.
 
 ## Package a cartridge
 

@@ -3,11 +3,18 @@
 set -euo pipefail
 usage() { echo 'Usage: phase8-run <entry> | phase8-run --project build|run'; }
 die() { echo "phase8-run: $*" >&2; exit 1; }
+find_project() {
+  while [[ ! -e phase8.lua && ! -L phase8.lua ]]; do
+    [[ $PWD != / ]] || die 'no phase8.lua in the current directory or its parents'
+    cd ..
+  done
+  [[ -f phase8.lua ]] || die 'phase8.lua is not a regular file'
+}
 read_project() {
-  local file=$PWD/phase8.lua
-  [[ -f $file ]] || die 'no phase8.lua in the current directory'
+  local key value
+  # Validate in Lua, then transfer literal values as NUL-delimited records.
   # Use a file rather than process substitution so a Lua error stops the build.
-  lua -E - > "$work/config" <<'LUA'
+  lua -E - "$PWD" > "$work/config" <<'LUA'
 local function fail(message)
   io.stderr:write('phase8-run: phase8.lua: ', message, '\n')
   os.exit(1)
@@ -19,62 +26,118 @@ local ok, config = pcall(chunk)
 debug.sethook()
 if not ok then fail(tostring(config)) end
 if type(config) ~= 'table' then fail('expected a table') end
-local types = { entry = 'string', output = 'string', processor = 'string', stats = 'boolean' }
-for key, value in pairs(config) do
-  if not types[key] then fail('unknown key: ' .. tostring(key)) end
-  if type(value) ~= types[key] then fail(key .. ' must be a ' .. types[key]) end
-  if type(value) == 'string' and (value == '' or value:find('\0', 1, true)) then
+local function check(key, value, kind)
+  if type(value) ~= kind then fail(key .. ' must be a ' .. kind) end
+  if kind == 'string' and (value == '' or value:find('\0', 1, true)) then
     fail(key .. ' must be nonempty and contain no NUL')
   end
 end
+local types = {entry='string', output='string', output_dir='string', processor='string',
+               stats='boolean', paths='table', shims='boolean', lowercase='boolean',
+               bundle='boolean', minify='boolean', lint='boolean', tools='table'}
+for key, value in pairs(config) do
+  if not types[key] then fail('unknown key: ' .. tostring(key)) end
+  check(key, value, types[key])
+end
 if not config.entry then fail('entry is required') end
-assert(io.write(config.entry, '\0', config.output or 'game.p8', '\0',
-                config.processor or 'none', '\0', tostring(config.stats or false), '\0'))
+if config.output and config.output_dir then fail('output and output_dir are mutually exclusive') end
+local function absolute(path)
+  return path:sub(1, 1) == '/' and path or arg[1] .. '/' .. path
+end
+local function executable(name)
+  return name:find('/', 1, true) and absolute(name) or name
+end
+local function emit(key, value) assert(io.write(key, '\0', tostring(value), '\0')) end
+emit('entry', absolute(config.entry))
+emit('output', absolute(config.output or (config.output_dir and config.output_dir .. '/game.p8') or 'game.p8'))
+emit('stats', config.stats or false)
+local preset = config.processor == 'shrinko8'
+if config.processor and not preset and (config.minify ~= nil or config.lint ~= nil) then
+  fail('minify and lint cannot be combined with this processor')
+end
+local implicit = not config.processor and (config.minify or config.lint)
+emit('processor', executable(config.processor or (implicit and 'shrinko8' or 'none')))
+emit('minify', config.minify == true or (preset and config.minify == nil))
+emit('lint', config.lint == true or (preset and config.lint == nil))
+local paths, count, highest = config.paths or {}, 0, 0
+for key, path in pairs(paths) do
+  if type(key) ~= 'number' or key < 1 or key % 1 ~= 0 then fail('paths must be a dense array') end
+  check('paths item', path, 'string')
+  count, highest = count + 1, math.max(highest, key)
+end
+if count ~= highest then fail('paths must be a dense array') end
+for _, path in ipairs(paths) do emit('flag', '--path'); emit('flag', absolute(path)) end
+if config.shims then emit('flag', '--shims') end
+if config.lowercase then emit('flag', '--lowercase') end
+if config.bundle == false then emit('flag', '--no-bundle') end
+local known = {shrinko8=true, fennel=true, tl=true, moonc=true, yue=true, darklua=true, tstl=true, player=true}
+for key, name in pairs(config.tools or {}) do
+  if not known[key] then fail('unknown tool: ' .. tostring(key)) end
+  check('tools.' .. key, name, 'string')
+  emit('tool_' .. key, executable(name))
+end
 assert(io.flush())
 LUA
-  {
-    IFS= read -r -d '' entry
-    IFS= read -r -d '' output
-    IFS= read -r -d '' processor
-    IFS= read -r -d '' stats
-  } < "$work/config"
+  while IFS= read -r -d '' key && IFS= read -r -d '' value; do
+    case $key in
+      flag) compiler_flags+=("$value") ;;
+      *) printf -v "$key" '%s' "$value" ;;
+    esac
+  done < "$work/config"
+  check_output
+}
+check_output() {
   [[ $output == *.p8 ]] || die 'output must end in .p8'
-  [[ $output == /* ]] || output=$PWD/$output
-  [[ ! $output -ef $entry && ! $output -ef $file ]] || die 'output would overwrite the entry or phase8.lua'
+  [[ ! $output -ef $entry && ! $output -ef phase8.lua ]] || die 'output would overwrite the entry or phase8.lua'
   [[ ! -e $output || -f $output ]] || die 'output is not a regular file'
+}
+# Resolve only executables (not shell builtins). Preserve trailing newlines.
+run_tool() {
+  local program
+  program=$(type -P -- "$1" && printf .) || die "executable not found: $1"
+  shift
+  "${program%$'\n.'}" "$@"
 }
 select_player() {
   if [[ -n ${PHASE8_PLAYER:-} ]]; then console=("$PHASE8_PLAYER")
   elif [[ -n ${PICO8:-} ]]; then console=("$PICO8" -run)
   elif [[ -n ${FAKE08:-} ]]; then console=("$FAKE08")
-  elif command -v pico8 >/dev/null; then console=(pico8 -run)
-  elif command -v FAKE08 >/dev/null; then console=(FAKE08)
+  elif [[ -n $tool_player ]]; then console=("$tool_player")
+  elif type -P pico8 >/dev/null; then console=(pico8 -run)
+  elif type -P FAKE08 >/dev/null; then console=(FAKE08)
   else die 'No player found. Install PICO-8 or the FAKE-08 desktop player: https://horv.co/phase8/tools.html'
   fi
-  command -v "${console[0]}" >/dev/null || die "Player not found: ${console[0]}"
+  # Configured paths are already absolute. Environment paths belong to caller.
+  if [[ ${console[0]} == */* && ${console[0]} != /* ]]; then console[0]=$caller/${console[0]}; fi
+  type -P -- "${console[0]}" >/dev/null || die "Player not found: ${console[0]}"
 }
 compile_entry() {
   local project name lua=$work/main.lua
   project=${entry%/*}; project=${project:-/}; name=${entry##*/}
   if [[ $entry == *.[pP][iI][cC][oO].[lL][uU][aA] ]]; then
+    [[ -z ${compiler_flags[0]:-} ]] || die 'compiler options cannot be used with a native .pico.lua entry'
     native=true
     cp "$entry" "$generated"
     return
   fi
   case ${name##*.} in
     lua) lua=$entry ;;
-    tl) (cd "$project" && tl gen --gen-target 5.3 --gen-compat off "./$name" -o "$lua") ;;
-    fnl) fennel --compile "$entry" > "$lua" ;;
-    moon) moonc -p "$entry" > "$lua" ;;
-    yue) yue --target 5.1 -o "$lua" "$entry" ;;
-    luau) darklua process --config "$project/darklua.json" "$entry" "$lua" ;;
-    ts) (cd "$project" && ./node_modules/.bin/tstl -p tsconfig.json --outDir "$work/ts")
+    tl) (cd "$project" && run_tool "$tool_tl" gen --gen-target 5.3 --gen-compat off "./$name" -o "$lua") ;;
+    fnl) run_tool "$tool_fennel" --compile "$entry" > "$lua" ;;
+    moon) run_tool "$tool_moonc" -p "$entry" > "$lua" ;;
+    yue) run_tool "$tool_yue" --target 5.1 -o "$lua" "$entry" ;;
+    luau) run_tool "$tool_darklua" process --config "$project/darklua.json" "$entry" "$lua" ;;
+    ts) (cd "$project" && run_tool "$tool_tstl" -p tsconfig.json --outDir "$work/ts")
         cp "$work/ts/${name%.ts}.lua" "$lua" ;;
     *) die "unsupported entry: $name" ;;
   esac
-  phase8 "$lua" --path "$project" -o "$generated"
+  # Bash 3.2 treats an empty array as unset under nounset.
+  phase8 "$lua" --path "$project" ${compiler_flags[@]+"${compiler_flags[@]}"} -o "$generated"
 }
-shrinko8() { uv tool run --from shrinko==1.2.7.6 shrinko8 "$@"; }
+shrinko8() {
+  if [[ -n $tool_shrinko8 ]]; then run_tool "$tool_shrinko8" "$@"
+  else uv tool run --from shrinko==1.2.7.6 shrinko8 "$@"; fi
+}
 lines() { awk 'END {print NR}' "$1"; }
 report_lua() {
   local counts tokens n
@@ -86,7 +149,11 @@ report_lua() {
 }
 
 mode=explicit
-entry='' output=game.p8 processor=none stats=false
+caller=$PWD
+entry='' output=game.p8 processor=none stats=false minify=false lint=false
+compiler_flags=()
+tool_tl=tl tool_fennel=fennel tool_moonc=moonc tool_yue=yue tool_darklua=darklua
+tool_tstl=./node_modules/.bin/tstl tool_shrinko8='' tool_player=''
 if [[ ${1:-} == --help ]]; then usage; exit 0; fi
 if [[ ${1:-} == --project ]]; then
   [[ $# == 2 && ( $2 == build || $2 == run ) ]] || { usage >&2; exit 2; }
@@ -96,11 +163,12 @@ else
   entry=$1
 fi
 work=$(mktemp -d)
+[[ $work == /* ]] || work=$PWD/$work
 staged=
 cleanup() { rm -rf "$work"; if [[ -n $staged ]]; then rm -f "$staged"; fi; }
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
-if [[ $mode != explicit ]]; then read_project; fi
+if [[ $mode != explicit ]]; then find_project; read_project; fi
 [[ $entry == /* ]] || entry=$PWD/$entry
 [[ -f $entry ]] || die "entry not found: $entry"
 if [[ $mode == explicit ]]; then select_player; fi
@@ -118,10 +186,11 @@ if [[ $stats == true ]]; then
 fi
 case $processor in
   none) processed=$generated ;;
-  shrinko8) shrinko8 --lint --minify-safe-only "$generated" "$processed" ;;
-  *) # Keep trailing newlines in executable names across command substitution.
-     program=$(type -P -- "$processor" && printf .) || die "processor executable not found: $processor"
-     "${program%$'\n.'}" "$generated" "$processed" ;;
+  shrinko8) flags=()
+            if [[ $lint == true ]]; then flags+=(--lint); fi
+            if [[ $minify == true ]]; then flags+=(--minify-safe-only); fi
+            shrinko8 ${flags[@]+"${flags[@]}"} "$generated" "$processed" ;;
+  *) run_tool "$processor" "$generated" "$processed" ;;
 esac
 [[ -f $processed ]] || die 'processor did not produce an output file'
 if [[ $stats == true ]]; then report_lua processed "$processed"; fi
@@ -130,7 +199,11 @@ if [[ $mode == explicit ]]; then
   staged=$output
 else
   # Stage on the output filesystem so replacement is a single rename.
-  staged=$(mktemp "${output%/*}/.phase8.XXXXXXXX")
+  parent=${output%/*}; parent=${parent:-/}
+  mkdir -p "$parent"
+  # Creating a missing component can make a path through '..' resolve anew.
+  check_output
+  staged=$(mktemp "$parent/.phase8.XXXXXXXX")
 fi
 { printf '%s\n' 'pico-8 cartridge // http://www.pico-8.com' 'version 42' '__lua__'; cat "$processed"; } > "$staged"
 if [[ $mode != explicit ]]; then
@@ -139,4 +212,4 @@ if [[ $mode != explicit ]]; then
   printf 'Built %s\n' "$output"
 fi
 if [[ $mode == run ]]; then select_player; fi
-if [[ $mode != build ]]; then "${console[@]}" "$output"; fi
+if [[ $mode != build ]]; then run_tool "${console[@]}" "$output"; fi

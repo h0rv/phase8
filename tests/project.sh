@@ -141,4 +141,151 @@ phase8 run 'other entry.lua'
 assert_events launch
 cmp "$work/old.p8" "$cart"
 [[ ! -e INJECTED ]] || fail 'explicit run evaluated the project config'
+# An invalid outer manifest makes choosing the nearest ancestor observable.
+mkdir -p 'inner project/from/here'
+cd 'inner project'
+mkdir 'game src' 'first lib' 'second lib' 'my tools'
+entry='game src/main.lua'
+printf '%s\n' 'return "first"' > 'first lib/first.lua'
+printf '%s\n' 'return "second"' > 'second lib/second.lua'
+printf '%s\n' 'return "wrong search order"' > 'second lib/first.lua'
+printf '%s\n' 'local MixedCase={require("first"),require("second")}; printh(table.concat(MixedCase))' > "$entry"
+from_child() { (cd from/here && phase8 "$@"); }
+cart=dist/game.p8
+config 'output_dir="dist", paths={"first lib", "second lib"}, shims=true, lowercase=true,'
+from_child build
+# Compare just the source section to the installed compiler's public options.
+assert_compilation() {
+  phase8 "$entry" "$@" -o "$work/expected.lua"
+  awk 'body {print} /^__lua__$/ {body=1}' "$cart" > "$work/body.lua"
+  diff -u "$work/expected.lua" "$work/body.lua"
+}
+assert_compilation --path 'first lib' --path 'second lib' --shims --lowercase
+[[ ! -e from/here/dist ]] || fail 'output_dir resolved at invocation directory'
+cart='not yet created/deeper/out.p8'
+output_field="output = [[$cart]],"
+config "$output_field" 'bundle=false,'
+printf 'printh(require(module_name))\n' > "$entry"
+from_child build
+assert_compilation --no-bundle
+
+# Relative executable names with slashes are rooted at the manifest, even
+# when the compiler itself runs in the entry directory. Bare names use PATH.
+cat > 'my tools/test fennel' <<'SH'
+#!/usr/bin/env bash
+set -eu
+printf 'fennel\n' >> "$TRACE"
+exec fennel "$@"
+SH
+cp "$work/tools/test player" 'my tools/player with spaces'
+chmod +x 'my tools/test fennel' 'my tools/player with spaces'
+entry='game src/inner.fnl'
+printf '%s\n' '(printh "inner_fennel")' 'nil' > "$entry"
+config "$output_field" 'tools={fennel="my tools/test fennel",player="my tools/player with spaces"},'
+export EXPECTED_CART="$PWD/$cart" PLAYER_MARKER=inner_fennel
+: > "$TRACE"
+(unset PHASE8_PLAYER PICO8 FAKE08; from_child run)
+assert_events fennel launch
+# A configured but unusable player must not supersede the environment.
+config "$output_field" 'tools={player="my tools/missing"},'
+: > "$TRACE"
+from_child run
+assert_events launch
+
+cat > 'my tools/test tl' <<'SH'
+#!/usr/bin/env bash
+set -eu
+while (($#)); do
+  if [[ $1 == -o ]]; then printf 'printh("teal_override")\n' > "$2"; exit 0; fi
+  shift
+done
+exit 1
+SH
+cat > 'my tools/test tstl' <<'SH'
+#!/usr/bin/env bash
+set -eu
+while (($#)); do
+  if [[ $1 == --outDir ]]; then
+    mkdir -p "$2"; printf 'printh("typescript_override")\n' > "$2/inner.lua"; exit 0
+  fi
+  shift
+done
+exit 1
+SH
+chmod +x 'my tools/test tl' 'my tools/test tstl'
+for spec in 'tl tl teal_override' 'ts tstl typescript_override'; do
+  read -r ext tool marker <<< "$spec"
+  entry="game src/inner.$ext"
+  : > "$entry"
+  ln -s "$PWD/my tools/test $tool" "$work/tools/alternate-$tool"
+  for exe in "my tools/test $tool" "alternate-$tool"; do
+    config "$output_field" "tools={ $tool=[[$exe]] },"
+    from_child build
+    grep -Fq "$marker" "$cart" || fail "did not use $exe"
+  done
+done
+
+# Give the project a real shrinko8 executable and make any accidental use of
+# the default uv launcher fail. Check the effects rather than the argv order.
+shrink_bin=$(uv tool run --from shrinko==1.2.7.6 sh -c 'command -v shrinko8')
+ln -s "$shrink_bin" 'my tools/shrink override'
+printf '#!/bin/sh\nexit 91\n' > "$work/tools/uv"
+chmod +x "$work/tools/uv"
+entry='game src/shrink.pico.lua'
+shrink_field='tools={shrinko8="my tools/shrink override"},'
+clean_source() { printf '%s\n' '-- minify_probe' 'printh(1)' > "$entry"; }
+check_shrink() {
+  local minify=$1 lint=$2
+  shift 2
+  config "$output_field" "$shrink_field" "$@"
+  clean_source
+  from_child build
+  if grep -q minify_probe "$cart"; then [[ $minify == false ]] || fail 'expected minification';
+  else [[ $minify == true ]] || fail 'unexpected minification'; fi
+  printf 'printh(undefined_probe)\n' >> "$entry"
+  if [[ $lint == true ]]; then
+    cp "$cart" "$work/old.p8"
+    if from_child build > "$work/error" 2>&1; then fail 'lint accepted an undefined global'; fi
+    cmp "$cart" "$work/old.p8" || fail 'failed lint replaced the cart'
+  else
+    from_child build
+    grep -Fq printh "$cart" || fail 'missing source after build without lint'
+  fi
+}
+check_shrink true false 'minify=true,'
+check_shrink false true 'lint=true,'
+check_shrink true true 'processor="shrinko8",'
+check_shrink true false 'processor="shrinko8", lint=false,'
+check_shrink false true 'processor="shrinko8", minify=false,'
+clean_source
+config "$output_field" "$shrink_field" 'stats=true,'
+from_child build > "$work/override-stats"
+count=$("$shrink_bin" "$entry" --input-count --parsable-count --no-count-compress | awk -F: '$1=="count" && $2=="input" && $3=="tokens" {print $4}')
+[[ $count =~ ^[0-9]+$ ]] || fail 'invalid reference token count'
+grep -Eq "(^|[^[:alnum:]_])$count([^[:alnum:]_]|$)" "$work/override-stats" || fail 'missing configured shrinko8 stats'
+rm "$work/tools/uv"
+
+cp "$cart" "$work/old.p8"
+: > "$TRACE"
+entry='game src/valid.lua'
+printf 'printh(1)\n' > "$entry"
+cat > 'my tools/custom' <<'SH'
+#!/bin/sh
+printf 'process\n' >> "$TRACE"
+cp "$1" "$2"
+SH
+chmod +x 'my tools/custom'
+config 'output_dir=42,'
+if from_child build > "$work/error" 2>&1; then fail 'accepted non-string output_dir'; fi
+for bad in 'output_dir="elsewhere",' 'paths="lib",' 'paths={true},' \
+           'paths={[1]="first lib",[3]="second lib"},' 'shims="true",' 'lowercase=1,' \
+           'bundle="false",' 'minify=1,' 'lint="true",' 'tools=false,' 'tools={player=42},' \
+           'tools={unknown_tool="fennel"},' 'processor="none", minify=false,' \
+           'processor="none", lint=true,' 'processor="my tools/custom", minify=true,' \
+           'processor="my tools/custom", lint=false,'; do
+  config "$output_field" "$bad"
+  if from_child build > "$work/error" 2>&1; then fail "accepted $bad"; fi
+  cmp "$cart" "$work/old.p8" || fail "invalid config replaced the cart: $bad"
+done
+[[ ! -s $TRACE ]] || fail 'invalid configuration invoked a processor'
 printf 'Project command tests passed.\n'

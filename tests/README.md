@@ -17,6 +17,10 @@ The suite runs each fixture through the Fennel source and the standalone Lua com
 
 For every cart, shrinko8 must report no lint errors and fewer than 4,096 tokens. Two carts must match handwritten references after packaging. The stress check counts the module wrappers and local bindings before minification.
 
+## Project builds
+
+Run `mise exec -- bash tests/project.sh` to test the installed commands in a temporary game directory. The tests build from a subdirectory, compare project compiler settings with explicit compiler flags, and check that a failed build leaves the previous cartridge intact.
+
 ## Runtime verification
 
 If you have a licensed copy of PICO-8, put `pico8` on PATH to test the packaged runtime cart directly. Otherwise the suite uses the pinned z8lua interpreter. The test driver supplies the cart API functions and calls `_init`. The cart must print exactly `4109` followed by a newline and request shutdown. A separate [operator fixture](fixtures/operators/main.lua) compares 440 results from z8lua with the same program in standard Lua. The inputs stay within the integer range that both runtimes represent exactly. This comparison does not imply that PICO-8 has Lua's 64-bit integer or floating point semantics.
