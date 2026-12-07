@@ -10,7 +10,7 @@ Phase8 translates syntax and the library calls listed in the [spec](SPEC.md). It
 
 PICO-8 uses signed 16.16 fixed point numbers. The smallest positive step is `1/65536`. On the pinned z8lua runtime, `32767 + 1` wraps to `-32768`, `1 >> 1` is `0.5`, and `-2 >> 1` is `-1`. Use `x // 2` in the source when you want floor division rather than a bit shift. Warnings about out-of-range literals do not detect overflow in later computations.
 
-Run `mise run fake08` to check the [fixed point probes](../tests/fixtures/fixedpoint/main.lua) in a packaged cart. The [operator comparison](../tests/fixtures/operators/main.lua) uses standard Lua as an independent reference only for values and operations where the two number models agree.
+The [fixed point tests](../tests/fixtures/fixedpoint/main.lua) check these results in a packaged cartridge running in FAKE-08. The [operator comparison](../tests/fixtures/operators/main.lua) uses standard Lua as an independent reference only for values and operations where the two number models agree.
 
 ## Tables, locals and memory
 
@@ -18,10 +18,10 @@ Each module executes once. Its wrapper keeps its internal locals out of the entr
 
 Named variadic parameters allocate a `pack(...)` table on every call. Use positional arguments in update loops if you do not need that table. The emulator's process heap is not the cartridge memory budget. The suite does not certify a game's peak memory usage on licensed PICO-8.
 
-## Limits of the v1 rewrite rules
+## Where compiled code behaves differently from standard Lua
 
 * A named vararg table is a copy. Mutating `args` does not change a later `...` expansion as it can in Lua 5.5.
 * `math.min` and `math.max` fold the explicit arguments. If the last argument is a call that returns several values, bind the values you need first.
-* `string.byte(s, i, j)` takes an end index in Lua. The specified native `ord(s, i, j)` mapping treats the third argument as a count. Use the one-byte form when you need portable behavior.
+* `string.byte(s, i, j)` takes an end index in Lua. Phase8 translates it to `ord(s, i, j)`, where the third argument is a count. For example, `string.byte(s, 3, 5)` requests three bytes in Lua but the translated call requests five. Use `string.byte(s, i)` to read one byte at a time.
 * `--lowercase` can update literal table indexes that match named fields. It cannot infer keys computed at runtime or supplied in external data. Leave it off for tables with case-sensitive external keys.
 * A module that reads `...` receives its module name. Do not rely on a second host loader argument such as an absolute filesystem path.
