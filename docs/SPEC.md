@@ -1,6 +1,6 @@
 # Phase8 compiler reference
 
-Phase8 compiles standard Lua source to PICO-8 Lua. The compiler is written in Fennel. The [standalone build](../dist/phase8.lua) runs on Lua 5.4 or 5.5 without Fennel or native extensions. The compiler produces unminified source; it does not package sprites, sounds or other cartridge data.
+Phase8 compiles standard Lua source to PICO-8 Lua (also called P8 Lua). The compiler is written in Fennel. The [standalone build](../dist/phase8.lua) runs on Lua 5.4 or 5.5 without Fennel or native extensions. The compiler produces unminified source; it does not package sprites, sounds or other cartridge data.
 
 ## Commands
 

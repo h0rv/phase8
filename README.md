@@ -14,7 +14,7 @@ With Git and LuaRocks for Lua 5.4 or 5.5 installed, run this from any directory:
 luarocks install https://raw.githubusercontent.com/h0rv/phase8/main/phase8-scm-1.rockspec
 ```
 
-Then compile your game from its own directory:
+To compile standard Lua to PICO-8 Lua (also called P8 Lua), run this from your game directory:
 
 ```sh
 phase8 main.lua -o game.pico.lua
