@@ -24,19 +24,17 @@ phase8 main.lua -o game.pico.lua
 
 Phase8 includes the modules your game imports by name. Add another module directory with `--path DIR`. Native libraries and desktop APIs aren’t available on the console; see the [compatibility notes](docs/compatibility.md).
 
-## Count and package with shrinko8
+## Package a cartridge
 
 Phase8 leaves its output unminified. A `.p8` cartridge is the file you open in PICO-8. With [uv](https://docs.astral.sh/uv/) installed, run [shrinko8](https://github.com/thisismypassport/shrinko8) to build the cartridge:
 
 ```sh
-uv tool run --from shrinko shrinko8 game.pico.lua game.p8 --count
+uv tool run --from shrinko shrinko8 game.pico.lua game.p8
 ```
-
-Check the output against PICO-8’s 8,192-token limit. Add `--lint --minify-safe-only --input-count` to check the code and compare sizes before and after minification. To inspect code size without changing the file, omit the output file and use `--count`.
 
 ## Run a game
 
-Choose a language in the [bouncing ball example](https://horv.co/phase8/ball.html) and copy its files into your own directory. Install Bash and either the [FAKE-08 desktop player](https://github.com/jtothebell/fake-08) or licensed PICO-8. Run your game from the folder where you saved the files. For example, with Teal installed:
+The [bouncing ball example](https://horv.co/phase8/ball.html) shows the same game in each language. The [language guides](https://horv.co/phase8/languages.html) have compiler settings and PICO-8 declarations. Install Bash and either the [FAKE-08 desktop player](https://github.com/jtothebell/fake-08) or licensed PICO-8. Run your game from the folder where you saved the files. For example, with Teal installed:
 
 ```sh
 phase8 run main.tl

@@ -19,12 +19,12 @@ case $ext in
     # Use the project's locked compiler without changing its source directory.
     cp "$project/package.json" "$project/package-lock.json" "$work/"
     npm ci --prefix "$work" --include=dev --ignore-scripts --no-audit --no-fund
-    "$work/node_modules/.bin/tstl" -p "$project/tsconfig.json" --outDir "$work/input"
+    "$work/node_modules/.bin/tstl" -p "$project/tsconfig.json" --typeRoots "$work/node_modules" --outDir "$work/input"
     entry=$work/input/$(basename "$entry" .ts).lua ;;
   fnl|tl|moon|luau|yue)
     # Keep the module layout. Plain Lua dependencies can stay in the source tree.
     (cd "$project"
-     find . -type f -name "*.$ext" -print0 > "$work/sources"
+     find . -type f -name "*.$ext" ! -name '*.d.tl' ! -name '*.d.luau' -print0 > "$work/sources"
      while IFS= read -r -d '' src; do
        dest=$work/input/${src%.*}.lua
        mkdir -p "$(dirname "$dest")"

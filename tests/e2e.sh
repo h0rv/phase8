@@ -103,4 +103,5 @@ for entry in examples/*/main.*; do
   "$shrink" "$work/ball.p8" "$work/ball.lua"
   env -i PATH="$PATH" LC_ALL=C z8lua "$fixtures/ball-driver.lua" "$work/ball.lua"
 done
-printf 'Tiers 2 to 5 and the language examples passed.\n'
+bash "$root/tests/bindings.sh"
+printf 'Cartridge tests and language declarations passed.\n'

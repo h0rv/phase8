@@ -1,0 +1,135 @@
+# Public functions you can call by name in a running PICO-8 0.2.7 cart.
+# Each data line is one PICO-8 identifier, even if it is a keyword in another
+# language. For example, yield is a function in PICO-8. Names are sorted in
+# ASCII order. Overloads share one entry. No Lua standard library is assumed.
+# Source: https://www.lexaloffle.com/dl/docs/pico-8_manual.txt
+# Also see https://www.lexaloffle.com/dl/docs/pico-8_changelog.txt for public
+# names omitted from the manual: dir (ls), mapdraw (legacy map), ipairs,
+# inext, next, pack, unpack and trace. The manual documents t (time),
+# select and the nine named bitwise functions. Operators are not globals.
+#
+# Optional hooks: carts define _init, _update or _update60, and _draw.
+# Do not import them as builtins. Menu callbacks are arguments to menuitem.
+# Commands: save, info, folder, resume (r), reboot and other console or
+# headless commands are outside the running cart API. Use cstore for cart
+# data writes. load, run and ls are included because carts can call them.
+# Syntax and values: ?, @, %, $, #include and fill-pattern glyph constants
+# are not functions. Strings passed to extcmd are not function names either.
+# Internals: exclude private helpers like _update_buttons and holdframe,
+# and undocumented spellings like tostring. Use tostr instead.
+abs
+add
+all
+assert
+atan2
+band
+bnot
+bor
+btn
+btnp
+bxor
+camera
+cartdata
+ceil
+chr
+circ
+circfill
+clip
+cls
+cocreate
+color
+coresume
+cos
+costatus
+count
+cstore
+cursor
+del
+deli
+dget
+dir
+dset
+extcmd
+fget
+fillp
+flip
+flr
+foreach
+fset
+getmetatable
+inext
+ipairs
+line
+load
+ls
+lshr
+map
+mapdraw
+max
+memcpy
+memset
+menuitem
+mget
+mid
+min
+mset
+music
+next
+ord
+oval
+ovalfill
+pack
+pairs
+pal
+palt
+peek
+peek2
+peek4
+pget
+poke
+poke2
+poke4
+print
+printh
+pset
+rawequal
+rawget
+rawlen
+rawset
+rect
+rectfill
+reload
+reset
+rnd
+rotl
+rotr
+rrect
+rrectfill
+run
+select
+serial
+setmetatable
+sfx
+sget
+sgn
+shl
+shr
+sin
+split
+spr
+sqrt
+srand
+sset
+sspr
+stat
+stop
+sub
+t
+time
+tline
+tonum
+tostr
+trace
+type
+unpack
+yield

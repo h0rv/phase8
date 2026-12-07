@@ -1,0 +1,1 @@
+../../bindings/teal/pico8.d.tl

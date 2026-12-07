@@ -20,7 +20,7 @@ trap 'rm -rf "$work"' EXIT
 lua=$work/main.lua
 case ${name##*.} in
   lua) lua=$entry ;;
-  tl) tl gen --gen-target 5.3 --gen-compat off "$entry" -o "$lua" ;;
+  tl) (cd "$project" && tl gen --gen-target 5.3 --gen-compat off "./$name" -o "$lua") ;;
   fnl) fennel --compile "$entry" > "$lua" ;;
   moon) moonc -p "$entry" > "$lua" ;;
   yue) yue --target 5.1 -o "$lua" "$entry" ;;

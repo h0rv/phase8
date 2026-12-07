@@ -1,6 +1,9 @@
 {
   "name": "phase8-typescript-starter",
   "private": true,
+  "scripts": {
+    "build": "tstl"
+  },
   "devDependencies": {
     "typescript": "6.0.2",
     "typescript-to-lua": "1.37.5"

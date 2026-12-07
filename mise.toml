@@ -174,14 +174,10 @@ run = "bash tests/fake08.sh"
 description = "Build the static language guides in _site/"
 run = '''
 set -eu
-mkdir -p _site
+mkdir -p _site/files
 rm -f _site/beacon.p8 _site/beacon.lua _site/phase8.lua _site/phase8-scm-1.all.rock
 cp assets/lua_pico_8.png assets/phase8-lockup.png site/style.css site/copy.js _site/
-tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
-lua dist/phase8.lua examples/lua/main.lua -o "$tmp/game.pico.lua"
-scripts/shrinko8 "$tmp/game.pico.lua" --count --parsable-count > "$tmp/before"
-scripts/shrinko8 "$tmp/game.pico.lua" "$tmp/ball.p8" --lint --minify-safe-only --count --parsable-count > "$tmp/after"
-lua site/render.lua "$tmp/before" "$tmp/after" _site
+lua site/render.lua _site
 '''
 
 [tasks.serve]

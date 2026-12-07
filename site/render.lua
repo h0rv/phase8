@@ -1,13 +1,13 @@
 -- Build static pages from the source files that the replay suite runs.
-local before_path, after_path, out = assert(arg[1]), assert(arg[2]), assert(arg[3])
+local out = assert(arg[1])
 local guides = {
-  {'lua','Lua','main.lua',nil,'Use ordinary Lua for the game logic. PICO-8 provides the drawing functions. No language compiler is needed before phase8.'},
-  {'teal','Teal','main.tl','tl gen --gen-target 5.3 --gen-compat off main.tl', 'Teal is typed Lua. Declare the console functions and give the position and speed integer types. Teal checks those types before writing Lua.'},
-  {'fennel','Fennel','main.fnl','fennel --compile main.fnl > main.lua', 'Use <code>var</code> for the two values that change. Declare the three hooks with <code>global</code> so PICO-8 can call them.'},
-  {'moonscript','MoonScript','main.moon','moonc -p main.moon > main.lua','Use <code>export</code> for the three hooks. Without it, MoonScript makes the functions local and PICO-8 cannot call them.'},
-  {'yuescript','YueScript','main.yue','yue --target 5.1 -o main.lua main.yue','Declare the hooks with <code>global</code>. The <code>yue</code> compiler writes Lua 5.1 source; phase8 takes that source as input.'},
-  {'typescript','TypeScript','main.ts','npx --no-install tstl -p tsconfig.json', 'Use <a href="https://typescripttolua.github.io/">TypeScriptToLua</a> to compile the game. Keep the hooks in a script without imports or exports so the generated functions are global.'},
-  {'luau','Luau','main.luau','darklua process --config darklua.json main.luau main.lua','Write the game logic in Luau, but call the PICO-8 drawing API instead of Roblox services. For this example, <a href="https://darklua.com/">darklua</a> removes type annotations and lowers compound assignments. The two rules are in <a href="https://github.com/h0rv/phase8/blob/main/examples/luau/darklua.json">darklua.json</a>. This does not port the Roblox engine, its objects or its libraries.'},
+  {'lua','Lua','main.lua'},
+  {'teal','Teal','main.tl'},
+  {'fennel','Fennel','main.fnl'},
+  {'moonscript','MoonScript','main.moon'},
+  {'yuescript','YueScript','main.yue'},
+  {'typescript','TypeScript','main.ts'},
+  {'luau','Luau','main.luau'},
 }
 local function escape(s)
   return (s:gsub('&','&amp;'):gsub('<','&lt;'):gsub('>','&gt;'))
@@ -50,23 +50,7 @@ local function read(path)
   local f = assert(io.open(path)); local s = assert(f:read('a')); f:close()
   return (s:gsub('%s+$',''))
 end
-local function counts(path)
-  local result = {}
-  for line in io.lines(path) do
-    local key,n,limit = line:match('^count:None:(%w+):(%d+):(%d+)$')
-    if key then result[key] = {n,limit} end
-  end
-  return result
-end
-local function size_table()
-  local before, after, rows = counts(before_path), counts(after_path), {}
-  for _, metric in ipairs({{'tokens','Tokens'},{'chars','Code characters'},{'compressed','Compressed code (bytes)'}}) do
-    local a, b = assert(before[metric[1]]), assert(after[metric[1]])
-    assert(a[2] == b[2]); rows[#rows+1] = ('<tr><th scope="row">%s</th><td>%s</td><td>%s</td><td>%s</td></tr>'):format(metric[2],a[1],b[1],b[2])
-  end
-  return '<table><caption>Lua bouncing ball, measured at build time</caption><thead><tr><th scope="col">Code size</th><th scope="col">Before minifying</th><th scope="col">After</th><th scope="col">Cart limit</th></tr></thead><tbody>' .. table.concat(rows) .. '</tbody></table>'
-end
-local topics = {{'index','Get started'},{'tools','Run a game'},{'modules','Import modules'},{'package','Package a cartridge'},{'compatibility','Runtime limits'}}
+local topics = {{'index','Get started'},{'tools','Run a game'},{'languages','Language setup'},{'modules','Import modules'},{'package','Package a cartridge'},{'compatibility','Runtime limits'}}
 local function navigation(current)
   local function group(label, links)
     local items = {}
@@ -93,9 +77,7 @@ page('index','Lua for PICO-8', [[<p class="lead">Write your game in standard Lua
 page('tools','Run a game', [[<p>Write code in your editor and use a player to try it. You do not need the PICO-8 editor or a phase8 checkout.</p><h2>Choose a player</h2><p><a href="index.html">Install phase8</a>. Install <a href="https://www.lexaloffle.com/pico-8.php">PICO-8 (paid)</a> or the <a href="https://github.com/jtothebell/fake-08">FAKE-08 desktop emulator</a>. The runner uses Bash and looks for <code>pico8</code> first, then <code>FAKE08</code> on your PATH. If your player is elsewhere, set <code>PICO8</code> or <code>FAKE08</code> to its executable path.</p><p>To use another player, set <code>PHASE8_PLAYER</code> to an executable that accepts a <code>.p8</code> cartridge path as its only argument. This overrides both defaults. If your player needs flags, point it to a wrapper script.</p><h2>Edit, run and repeat</h2><p>Copy the <a href="ball.html#lua">Lua ball example</a> into <code>main.lua</code> in a new folder. Open a terminal in that folder and run:</p>]] .. shell('phase8 run main.lua') .. [[<p>Close the player. In your editor, change the starting speed from 2 to 4 and save. Run the same command again. The ball should now move twice as fast.</p><p>Each run rebuilds a temporary cartridge from your saved files. It does not watch for changes or minify code. For Teal, install Teal and run <code>phase8 run main.tl</code> instead. To keep a cartridge, see <a href="package.html">Package a cartridge</a>.</p><p>FAKE-08 is an emulator. Check your final game in PICO-8 if that is where you plan to release it.</p>]])
 page('modules','Import modules', [[<p>Split your game into Lua files and import each module by name. Start with this directory layout:</p>]] .. code('main.lua\ngame/\n  physics.lua') .. [[<p>In <code>main.lua</code>, import the module:</p>]] .. source('local physics = require("game.physics")') .. [[<p>When you compile <code>main.lua</code>, phase8 looks for <code>game/physics.lua</code>, then <code>game/physics/init.lua</code>. It includes each module once. Imports must use string literals; dynamic or circular imports are errors.</p>
 <h2>Add a search directory</h2><p>If modules live under <code>vendor/</code>, add that directory after the entry directory in the search order:</p>]] .. shell('phase8 main.lua --path vendor -o game.pico.lua') .. [[<p>Repeat <code>--path</code> for additional directories. Phase8 does not install dependencies or supply native libraries.</p>]])
-page('package','Package a cartridge', [[<p>A <code>.p8</code> cartridge is a file you can open in PICO-8. Use <a href="https://github.com/thisismypassport/shrinko8">shrinko8</a> to package your compiled Lua. Phase8 and shrinko8 are independent tools.</p>
-<h2>Build the cartridge</h2><p>Start with the <code>game.pico.lua</code> you produced with phase8. With <a href="https://docs.astral.sh/uv/getting-started/installation/">uv installed</a>, run:</p>]] .. shell('uv tool run --from shrinko shrinko8 game.pico.lua game.p8 --count') .. [[<p>This writes <code>game.p8</code> and reports its size. Open that file in PICO-8.</p>
-<h2>Read the size report</h2><p>Add <code>--lint --minify-safe-only --input-count</code> to check and minify the code. The input counts describe the bundled Lua before minification. The output counts describe the code in the cartridge. Here are the results for the <a href="ball.html#lua">Lua example</a>:</p>]] .. size_table() .. [[<p>Tokens count language elements, not bytes. Shortening a variable name saves characters without saving a token. Compressed size measures the code, not the entire cartridge file.</p>]])
+page('package','Package a cartridge', [[<p>To save a cartridge you can share, compile your game with phase8, then package the output with <a href="https://github.com/thisismypassport/shrinko8">shrinko8</a>. With <a href="https://docs.astral.sh/uv/getting-started/installation/">uv installed</a>, run:</p>]] .. shell('phase8 main.lua -o game.pico.lua &&\n  uv tool run --from shrinko shrinko8 game.pico.lua game.p8') .. [[<p>Open <code>game.p8</code> in PICO-8. Save the same commands in a build script if you run them often. For a temporary cart while you edit, use <a href="tools.html">phase8 run</a>.</p>]])
 page('compatibility','Runtime limits', [[<p>Translating a program does not change the console’s number format, memory budget or available APIs.</p>
 <h2>Numbers</h2><p>PICO-8 uses signed 16.16 fixed point numbers. Adding one to 32767 wraps to −32768. A right shift of one by one bit gives 0.5, not the integer zero. Use floor division when you need an integer quotient.</p>
 <h2>Libraries</h2><p>Use libraries whose source and dependencies can run on the console. Desktop file I/O, native modules, JavaScript built-ins and Roblox engine services do not become available when you translate the source.</p>
@@ -114,18 +96,12 @@ local function panel(id, name, content)
   f:write('<!doctype html><html lang="en"><meta charset="utf-8"><title>Bouncing ball</title><meta http-equiv="refresh" content="0;url=' .. url .. '"><a href="' .. url .. '">Bouncing ball in ' .. name .. '</a></html>'); f:close()
   return '<section class="language" id="' .. id .. '"><nav class="choices" aria-label="Choose a language">' .. table.concat(tabs,' ') .. '</nav><h2><a href="' .. websites[id] .. '">' .. name .. '</a></h2>' .. content .. '</section>'
 end
-local panels = {panel('pico8','PICO-8 Lua','<p>This is the native reference. Paste the code into the PICO-8 editor and press Ctrl+R. No compiler is needed.</p>' .. source(native))}
-local tools = {lua='No frontend compiler is needed.',teal='Install Teal (tl).',fennel='Install Fennel (fennel).',moonscript='Install MoonScript (moonc).',yuescript='Install YueScript (yue).',luau='Install darklua.',typescript='Install Node.js and npm.'}
-local extras = {typescript={'pico8.d.ts','tsconfig.json','package.json'},luau={'darklua.json'}}
+local panels = {panel('pico8','PICO-8 Lua',source(native) .. '<p>Press Ctrl+R in the PICO-8 editor to run.</p>')}
+require('site.languages')(page,read,code,source,shell,json,escape,out,choices)
 for _, g in ipairs(guides) do
-  local dir,name,file,compile,intro = table.unpack(g)
+  local dir,name,file = table.unpack(g)
   local path = 'examples/' .. dir .. '/' .. file
-  local body = '<p>' .. intro .. '</p><p>Save the following in a new directory.</p><figure><figcaption>' .. file .. '</figcaption>' .. source(read(path)) .. '</figure>'
-  for _, extra in ipairs(extras[dir] or {}) do
-    body = body .. '<figure><figcaption>' .. extra .. '</figcaption>' .. (extra:match('%.json$') and json or source)(read('examples/' .. dir .. '/' .. extra)) .. '</figure>'
-  end
-  body = body .. '<h3>Run it</h3><p>' .. tools[dir] .. ' With <a href="tools.html">phase8 and a player set up</a>, run this in the directory where you saved the files:</p>' .. shell((dir=='typescript' and 'npm install\n' or '') .. 'phase8 run ' .. file)
-  local manual = '<details><summary>Inspect the generated Lua</summary>' .. shell((compile and compile .. '\n' or '') .. 'phase8 main.lua -o game.pico.lua') .. '</details>'
-  panels[#panels+1] = panel(dir,name,body .. manual)
+  local body = '<figure><figcaption>' .. file .. '</figcaption>' .. source(read(path)) .. '</figure>' .. shell('phase8 run ' .. file) .. '<p><a href="guide-' .. dir .. '.html">' .. name .. ' setup and console API</a></p>'
+  panels[#panels+1] = panel(dir,name,body)
 end
-page('ball','Bouncing ball', [[<p class="lead">Draw a yellow ball that bounces across a dark blue screen.</p><p><code>_init</code> sets the starting position and speed. Each time PICO-8 calls <code>_update</code>, the ball moves two pixels. It reverses direction at x = 8 and x = 120. In <code>_draw</code>, clear the screen and draw a circle at the new position.</p><p>Choose a language to see the same program. PICO-8 Lua is the native reference.</p><div class="languages">]] .. table.concat(panels) .. '</div>')
+page('ball','Bouncing ball', [[<p class="lead">Draw a yellow ball that bounces across a dark blue screen.</p><p><code>_init</code> sets the starting position and speed. Each time PICO-8 calls <code>_update</code>, the ball moves two pixels. It reverses direction at x = 8 and x = 120. In <code>_draw</code>, clear the screen and draw a circle at the new position.</p><div class="languages">]] .. table.concat(panels) .. '</div>')

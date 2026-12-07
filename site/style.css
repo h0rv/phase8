@@ -47,9 +47,8 @@ figure pre { margin-top: .3rem; }
 .json-key { color: #99d6ce; }
 .json-string { color: #f5cf89; }
 .json-literal { color: #e9adc7; }
-.copy-code { position: absolute; top: .35rem; right: .35rem; opacity: 0; pointer-events: none; background: #353544; color: #eeeaf0; border: 0; padding: .25rem .55rem; font: .8rem system-ui, sans-serif; cursor: pointer; }
-pre:hover .copy-code, pre:focus-within .copy-code { opacity: 1; pointer-events: auto; }
-@media (hover: none) { .copy-code { opacity: 1; pointer-events: auto; } }
+.copy-code { display: none; position: absolute; top: 0; right: 0; appearance: none; user-select: none; border: 0; border-radius: 0; box-shadow: none; background: #353544; color: #eeeaf0; padding: .25rem .55rem; font: .8rem system-ui, sans-serif; cursor: pointer; }
+@media (hover: hover) { pre:hover > .copy-code { display: block; } }
 .kw { color: #e9adc7; }
 .type, .cmd { color: #99d6ce; }
 table { width: 100%; border-collapse: collapse; font-size: .94rem; font-variant-numeric: tabular-nums; }

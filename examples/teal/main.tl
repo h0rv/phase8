@@ -1,6 +1,3 @@
-global cls: function(integer)
-global circfill: function(integer, integer, integer, integer)
-
 local x, dx: integer, integer
 
 function _init()

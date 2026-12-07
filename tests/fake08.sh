@@ -63,7 +63,7 @@ for entry in "$root"/examples/*/main.*; do
   project="$work/saved files/${entry##*.}"
   mkdir -p "$project"
   cp "$entry" "$project/"
-  for extra in "${entry%/*}/"{package.json,tsconfig.json,pico8.d.ts,darklua.json}; do
+  for extra in "${entry%/*}/"{package.json,tsconfig.json,pico8.d.ts,darklua.json,tlconfig.lua,pico8.d.tl}; do
     if [[ -f $extra ]]; then cp "$extra" "$project/"; fi
   done
   (cd "$project"; if [[ -f package.json ]]; then npm install --ignore-scripts; fi; phase8 run "${entry##*/}")
