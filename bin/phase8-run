@@ -4,11 +4,11 @@ set -euo pipefail
 usage() { echo 'Usage: phase8-run <main.lua|main.tl|main.fnl|main.moon|main.yue|main.luau|main.ts>' >&2; }
 if [[ ${1:-} == --help ]]; then usage; exit 0; fi
 if [[ $# != 1 || ! -f $1 ]]; then usage; exit 2; fi
-if [[ -n ${FAKE08:-} ]]; then console=("$FAKE08")
-elif [[ -n ${PICO8:-} ]]; then console=("$PICO8" -run)
-elif command -v FAKE08 >/dev/null; then console=(FAKE08)
+if [[ -n ${PICO8:-} ]]; then console=("$PICO8" -run)
+elif [[ -n ${FAKE08:-} ]]; then console=("$FAKE08")
 elif command -v pico8 >/dev/null; then console=(pico8 -run)
-else echo 'Install the FAKE-08 desktop player or PICO-8. Set FAKE08 or PICO8 to its executable path.' >&2; exit 1
+elif command -v FAKE08 >/dev/null; then console=(FAKE08)
+else echo 'No player found. Install PICO-8 or the FAKE-08 desktop player: https://horv.co/phase8/tools.html' >&2; exit 1
 fi
 command -v "${console[0]}" >/dev/null || { echo "Player not found: ${console[0]}" >&2; exit 1; }
 project=$(cd "$(dirname "$1")" && pwd)

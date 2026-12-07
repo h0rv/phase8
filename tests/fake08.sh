@@ -80,4 +80,13 @@ exec ./replay "$1" ball
 PLAYER
 chmod +x "$work/test-fake08"
 cp "$root/examples/lua/main.lua" "$work/player's ball.lua"
+unset PICO8 FAKE08
+ln -s "$work/test-console" "$work/rocks/bin/pico8"
+# An unusable fallback must not mask the preferred pico8 on PATH.
+printf '#!/bin/sh\nexit 74\n' > "$work/rocks/bin/FAKE08"
+chmod +x "$work/rocks/bin/FAKE08"
+phase8 run "player's ball.lua"
 FAKE08="$work/test-fake08" phase8 run "player's ball.lua"
+rm "$work/rocks/bin/pico8" "$work/rocks/bin/FAKE08"
+ln -s "$work/test-fake08" "$work/rocks/bin/FAKE08"
+if ! command -v pico8 >/dev/null; then phase8 run "player's ball.lua"; fi
