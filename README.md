@@ -8,10 +8,15 @@ Write a game in standard Lua and compile it for PICO-8. Phase8 accepts handwritt
 
 ## Install and run
 
-Install the CLI from this checkout with LuaRocks for Lua 5.4 or 5.5:
+With Git and LuaRocks for Lua 5.4 or 5.5 installed, run this from any directory:
 
 ```sh
-luarocks make phase8-scm-1.rockspec
+luarocks install https://raw.githubusercontent.com/h0rv/phase8/main/phase8-scm-1.rockspec
+```
+
+Then compile your game from its own directory:
+
+```sh
 phase8 main.lua -o game.pico.lua
 ```
 
@@ -31,7 +36,7 @@ Compare the input and output counts against PICO-8’s 8,192-token limit. To ins
 
 ## Develop and run the examples
 
-Each starter draws the same yellow ball and bounces it across the screen. Choose [Lua](examples/lua), [Teal (typed Lua)](examples/teal), [Fennel](examples/fennel), [MoonScript](examples/moonscript), [YueScript](examples/yuescript), [TypeScript](examples/typescript) or [Luau](examples/luau).
+The [native PICO-8 Lua cartridge](examples/pico8/ball.p8) runs without phase8. Each starter draws the same yellow ball and bounces it across the screen. Choose [Lua](examples/lua), [Teal (typed Lua)](examples/teal), [Fennel](examples/fennel), [MoonScript](examples/moonscript), [YueScript](examples/yuescript), [TypeScript](examples/typescript) or [Luau](examples/luau).
 
 From a checkout, install [mise](https://mise.jdx.dev/) and your system’s C/C++ build tools. To build and package the Teal example:
 

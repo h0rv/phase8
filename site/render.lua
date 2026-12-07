@@ -54,7 +54,7 @@ local function navigation(current)
     end
     return '<p>' .. label .. '</p><ul>' .. table.concat(items) .. '</ul>'
   end
-  return '<nav aria-label="Documentation">' .. group('Guide',topics) .. group('Language examples',guides) .. '</nav>'
+  return '<nav aria-label="Documentation">' .. group('Guide',topics) .. group('Reference cartridge',{{'pico8','PICO-8 Lua'}}) .. group('Language examples',guides) .. '</nav>'
 end
 local function page(file,title,body)
   local f = assert(io.open(out .. '/' .. file .. '.html','w')); local nav = navigation(file)
@@ -66,7 +66,7 @@ local function page(file,title,body)
 end
 page('index','Lua for PICO-8', [[<p class="lead">Write your game in standard Lua. Phase8 translates it to PICO-8 Lua.</p>
 <p>You can also write the game in a language that compiles to Lua. Run that language’s compiler first, then pass its output to phase8.</p>
-<h2>Install phase8</h2><p>In the phase8 checkout, install the CLI with LuaRocks for Lua 5.4 or 5.5:</p>]] .. shell('luarocks make phase8-scm-1.rockspec') .. [[
+<h2>Install phase8</h2><p>With Git and LuaRocks for Lua 5.4 or 5.5 installed, run this from any directory:</p>]] .. shell('luarocks install https://raw.githubusercontent.com/h0rv/phase8/main/phase8-scm-1.rockspec') .. [[
 <h2>Compile a file</h2><p>Save this code as <code>main.lua</code>. It uses the Lua standard library to round a number down.</p>]] .. source('function _draw()\n  print(math.floor(3.75))\nend') .. [[<p>In the same directory, run:</p>]] .. shell('phase8 main.lua -o game.pico.lua') .. [[<p>Open <code>game.pico.lua</code>. The call to <code>math.floor</code> is now a call to <code>flr</code>, the PICO-8 equivalent. Phase8 writes source code, not a cartridge.</p>
 <p>To run this code on the console, <a href="package.html">package a cartridge</a>. For a program with motion and graphics, start with the <a href="lua.html">Lua bouncing ball</a> or choose another language from the menu.</p>]])
 page('tools','Build the examples', [[<p>Each language example draws the same ball. Use the repository’s build task to try one without installing the frontend compilers separately.</p>
@@ -83,6 +83,8 @@ page('compatibility','Runtime limits', [[<p>Translating a program does not chang
 <h2>Libraries</h2><p>Use libraries whose source and dependencies can run on the console. Desktop file I/O, native modules, JavaScript built-ins and Roblox engine services do not become available when you translate the source.</p>
 <h2>Memory</h2><p>Bundling keeps module locals in separate scopes, but each module still costs one outer local. Passing the token check does not guarantee that a cart fits the runtime’s local or heap limits.</p>
 <p>See the <a href="https://github.com/h0rv/phase8/blob/main/docs/compatibility.md">tested corner cases</a> and the <a href="https://github.com/h0rv/phase8/blob/main/docs/SPEC.md">compiler reference</a> for individual rewrites and diagnostics.</p>]])
+local native = assert(read('examples/pico8/ball.p8'):match('\n__lua__\n(.+)$'))
+page('pico8','PICO-8 Lua: bouncing ball', [[<p class="lead">This is the same bouncing ball written directly in PICO-8 Lua. It runs without phase8 or a frontend compiler.</p>]] .. source(native) .. [[<p>Compare <code>x+=dx</code> with <code>x = x + dx</code> in the <a href="lua.html">standard Lua example</a>. Both move the ball two pixels per update and reverse its direction at the same positions.</p><h2>Run it</h2><p>Paste the program into the PICO-8 code editor. Press Ctrl+R to run it. You can also open the <a href="https://github.com/h0rv/phase8/blob/main/examples/pico8/ball.p8">complete cartridge</a> in PICO-8.</p>]])
 for _, g in ipairs(guides) do
   local dir,name,file,compile,intro = table.unpack(g)
   local path = 'examples/' .. dir .. '/' .. file
@@ -90,5 +92,5 @@ for _, g in ipairs(guides) do
   local body = '<h2>Read the program</h2><p><code>_init</code> sets the starting position and speed. At each update, the ball moves two pixels. It reverses direction at x = 8 or x = 120. On each draw, clear the previous frame and draw a filled circle at the new position.</p><figure><figcaption>' .. file .. '</figcaption>' .. source(read(path)) .. '</figure>'
   local build = '<h2>Run it</h2><p>After you <a href="tools.html">install the example tools</a>, run this command from the repository root:</p>' .. shell('mise run cart ' .. path .. ' ball.p8') .. '<p>Open <code>ball.p8</code> in PICO-8. The ball starts on the left and bounces without any input. Change the speed from 2 to 4 and rebuild to make it move faster.</p>'
   local manual = '<details><summary>Build without the cart task</summary><p>With the tools on your path, run these commands from <code>examples/' .. dir .. '/</code>:</p>' .. shell((compile and compile .. '\n' or '') .. 'phase8 main.lua -o game.pico.lua\nshrinko8.py game.pico.lua ball.p8 --lint --minify-safe-only') .. '</details>'
-  page(dir,name .. ': bouncing ball',start .. body .. build .. manual)
+  page(dir,name .. ': bouncing ball',start .. body .. '<p>Compare this with the <a href="pico8.html">native PICO-8 Lua version</a>.</p>' .. build .. manual)
 end
