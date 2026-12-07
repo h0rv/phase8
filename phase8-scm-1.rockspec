@@ -3,7 +3,7 @@ package = 'phase8'
 version = 'scm-1'
 source = { url = 'git+https://github.com/h0rv/phase8.git', branch = 'main' }
 description = {
-  summary = 'Translate standard Lua to PICO-8 Lua and bundle local modules',
+  summary = 'A Lua toolchain for PICO-8',
   homepage = 'https://github.com/h0rv/phase8',
   license = 'Not specified',
 }

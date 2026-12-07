@@ -13,11 +13,11 @@ local choices = {
   {'luau','Luau','main.luau','https://luau.org/'},
 }
 local descriptions = {
-  index='Compile standard Lua to PICO-8 Lua, bundle modules and run a cartridge from your editor.',
+  index='phase8 is a Lua toolchain for PICO-8.',
   tools='Build and play a temporary cartridge with PICO-8, FAKE-08 or a custom player.',
   languages='Compiler commands, project settings and console API declarations for PICO-8 games.',
   modules='Bundle Lua modules with literal require calls and configure their search paths.',
-  package='Package the output of phase8 as a PICO-8 text cartridge with shrinko8.',
+  package='Build a PICO-8 cartridge with phase8.config.lua. Configure shrinko8 or your own processor and look up every project setting.',
   compatibility='Number formats, array indexes, library calls and cartridge size limits on PICO-8.',
   ball='Compare a bouncing ball in eight languages, with compiled Lua and token counts.',
 }

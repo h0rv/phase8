@@ -2,7 +2,7 @@
 
 # Lua for PICO-8
 
-Write a game in standard Lua and compile it for PICO-8. Phase8 accepts handwritten Lua or the Lua output of another compiler.
+phase8 is a Lua toolchain for PICO-8.
 
 [Read the documentation](https://horv.co/phase8/).
 
@@ -40,12 +40,12 @@ Save this as `phase8.config.lua` in the game directory:
 return {
   entry = "main.fnl",
   output = "build/game.p8",
-  minify = true,
+  processor = { preset = "shrinko8" },
   stats = true,
 }
 ```
 
-From the game directory or any directory inside it, `phase8 build` writes `build/game.p8`. `phase8 run` builds and opens it. Only `entry` is required. See [Package a cartridge](https://horv.co/phase8/package.html) for defaults, tool setup and custom processors.
+From the game directory or any directory inside it, `phase8 build` writes `build/game.p8`. `phase8 run` builds and opens it. Only `entry` is required. This example uses external shrinko8 for minification and token counts. Install uv to run the pinned version, or set `tools = { shrinko8 = "shrinko8" }` to use an executable on PATH. See the [configuration reference](https://horv.co/phase8/package.html#config-reference) for all settings and custom commands.
 
 ## Package a cartridge
 

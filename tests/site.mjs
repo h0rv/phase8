@@ -117,6 +117,17 @@ for (const [file, { root }] of docs) {
 const packaging = docs.get('package.html');
 const config = read(new URL('../site/snippets/phase8.config.lua', import.meta.url));
 assert(packaging && tags(packaging.root, 'pre').some(pre => text(pre) === config), 'package.html: missing verbatim phase8.config.lua');
+assert(packaging.ids.has('config-reference'), 'package.html: missing configuration reference');
+const labels = new Set(tags(packaging.root, 'code').map(text));
+const runner = read(new URL('../bin/phase8-run', import.meta.url));
+function configKeys(tableName) {
+  const body = new RegExp(`local ${tableName} = \\{([^}]+)\\}`).exec(runner);
+  assert(body, `cannot locate runner config schema: ${tableName}`);
+  return [...body[1].matchAll(/(\w+)\s*=/g)].map(m => m[1]);
+}
+for (const [prefix, keys] of [['', configKeys('types')], ['tools.', configKeys('known')], ['processor.', ['command', 'preset', 'args']]]) {
+  for (const key of keys) assert(labels.has(prefix + key) || labels.has(key), `package.html: missing config field ${prefix}${key}`);
+}
 const ball = docs.get('ball.html');
 assert(ball, 'missing ball.html');
 const languages = ['lua', 'teal', 'fennel', 'moonscript', 'yuescript', 'typescript', 'luau'];

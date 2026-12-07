@@ -233,7 +233,12 @@ done
 # the default uv launcher fail. Check the effects rather than the argv order.
 shrink_bin=$(uv tool run --from shrinko==1.2.7.6 sh -c 'command -v shrinko8')
 ln -s "$shrink_bin" 'my tools/shrink override'
-printf '#!/bin/sh\nexit 91\n' > "$work/tools/uv"
+export UV_TRACE=$work/uv-calls
+cat > "$work/tools/uv" <<'SH'
+#!/bin/sh
+touch "$UV_TRACE"
+exit 91
+SH
 chmod +x "$work/tools/uv"
 entry='game src/shrink.pico.lua'
 shrink_field='tools={shrinko8="my tools/shrink override"},'
@@ -261,15 +266,68 @@ check_shrink false true 'lint=true,'
 check_shrink true true 'processor="shrinko8",'
 check_shrink true false 'processor="shrinko8", lint=false,'
 check_shrink false true 'processor="shrinko8", minify=false,'
+check_shrink true true 'processor={preset="shrinko8"},'
+clean_source
+printf 'printh(undefined_probe)\n' >> "$entry"
+config "$output_field" "$shrink_field" 'processor={preset="shrinko8",args={"{input}","--minify-safe-only","{output}"}},'
+from_child build
+"$shrink_bin" "$entry" --minify-safe-only "$work/expected.lua"
+tail -n +4 "$cart" > "$work/body.lua"
+diff -u "$work/expected.lua" "$work/body.lua"
 clean_source
 config "$output_field" "$shrink_field" 'stats=true,'
 from_child build > "$work/override-stats"
 count=$("$shrink_bin" "$entry" --input-count --parsable-count --no-count-compress | awk -F: '$1=="count" && $2=="input" && $3=="tokens" {print $4}')
 [[ $count =~ ^[0-9]+$ ]] || fail 'invalid reference token count'
 grep -Eq "(^|[^[:alnum:]_])$count([^[:alnum:]_]|$)" "$work/override-stats" || fail 'missing configured shrinko8 stats'
-rm "$work/tools/uv"
-
+# Compare the complete argv, including empty arguments. The generated paths
+# vary per build, so identify them by their roles rather than their names.
+export ARGV_LOG=$work/argv
+cat > 'my tools/argv probe' <<'SH'
+#!/usr/bin/env bash
+set -eu
+printf 'process\n' >> "$TRACE"
+if [[ ${DEFAULT_ARGS:-0} == 1 ]]; then input=$1 output=$2; else output=$2 input=$6; fi
+[[ $input != "$output" && -f $input ]]
+grep -q minify_probe "$input"
+for arg do
+  case $arg in
+    "$input") arg='{input}' ;;
+    "$output") arg='{output}' ;;
+  esac
+  printf '%s\0' "$arg"
+done > "$ARGV_LOG"
+printf 'printh("argv_probe")\n' > "$output"
+[[ ${BREAK_PROCESSOR:-0} != 1 ]]
+SH
+chmod +x 'my tools/argv probe'
+command_field="command=[[$PWD/my tools/argv probe]]"
+config "$output_field" "processor={$command_field},"
+DEFAULT_ARGS=1 from_child build
+printf '%s\0' '{input}' '{output}' > "$work/expected-argv"
+cmp "$work/expected-argv" "$ARGV_LOG" || fail 'incorrect default command argv'
+# shellcheck disable=SC2016
+literal='two words; $(touch INJECTED) * "quoted"'
+args="args={\"--out\",\"{output}\",[[$literal]],\"\",\"--in\",\"{input}\",\"{output}\",\"{input}\"}"
+printf '%s\0' --out '{output}' "$literal" '' --in '{input}' '{output}' '{input}' > "$work/expected-argv"
+for selector in 'preset="shrinko8"' "$command_field"; do
+  config "$output_field" 'tools={shrinko8="my tools/argv probe"},' "processor={$selector,$args},"
+  from_child build
+  cmp "$work/expected-argv" "$ARGV_LOG" || fail "incorrect override argv for $selector"
+  grep -Fq argv_probe "$cart" || fail 'missing processor result'
+done
+# Statistics must still use the configured shrinko8, not the command that
+# processes the source. The latter does not understand token count flags.
+config "$output_field" "$shrink_field" "processor={$command_field,$args}, stats=true,"
+: > "$TRACE"
+from_child build > "$work/custom-stats"
+assert_events process
+grep -Eq "(^|[^[:alnum:]_])$count([^[:alnum:]_]|$)" "$work/custom-stats" || fail 'missing stats with custom command'
 cp "$cart" "$work/old.p8"
+if BREAK_PROCESSOR=1 from_child build > "$work/error" 2>&1; then fail 'ignored processor failure'; fi
+cmp "$work/old.p8" "$cart" || fail 'processor failure replaced the cart'
+[[ ! -e INJECTED && ! -e from/here/INJECTED ]] || fail 'processor arguments ran shell code'
+
 : > "$TRACE"
 entry='game src/valid.lua'
 printf 'printh(1)\n' > "$entry"
@@ -291,5 +349,26 @@ for bad in 'output_dir="elsewhere",' 'paths="lib",' 'paths={true},' \
   if from_child build > "$work/error" 2>&1; then fail "accepted $bad"; fi
   cmp "$cart" "$work/old.p8" || fail "invalid config replaced the cart: $bad"
 done
+for bad in '{}' '{preset="unknown"}' '{preset=false}' '{command=42}' \
+           "{$command_field,preset=\"shrinko8\"}" "{$command_field,unknown=true}" \
+           "{$command_field,args=false}" "{$command_field,args={}}" \
+           "{$command_field,args={\"{input}\",\"prefix{output}\"}}" \
+           "{$command_field,args={\"{input}suffix\",\"{output}\"}}" \
+           "{$command_field,args={[1]=\"{input}\",[3]=\"{output}\"}}" \
+           "{$command_field,args={\"{input}\",\"{output}\",false}}" \
+           "{$command_field,args={\"{input}\",\"{output}\",key=\"extra\"}}" \
+           "{$command_field,args={\"{input}\",\"{output}\",\"bad\\0arg\"}}"; do
+  config "$output_field" "processor=$bad,"
+  if from_child build > "$work/error" 2>&1; then fail "accepted processor=$bad"; fi
+  cmp "$cart" "$work/old.p8" || fail "invalid processor replaced the cart: $bad"
+done
+for selector in 'preset="shrinko8"' "$command_field"; do
+  for flag in 'minify=true' 'minify=false' 'lint=true' 'lint=false'; do
+    config "$output_field" 'tools={shrinko8="my tools/argv probe"},' "processor={$selector,$args}, $flag,"
+    if from_child build > "$work/error" 2>&1; then fail "accepted $flag with $selector and args"; fi
+    cmp "$cart" "$work/old.p8" || fail 'invalid flag combination replaced the cart'
+  done
+done
+[[ ! -e $UV_TRACE ]] || fail 'unexpected uv invocation'
 [[ ! -s $TRACE ]] || fail 'invalid configuration invoked a processor'
 printf 'Project command tests passed.\n'

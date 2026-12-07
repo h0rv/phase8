@@ -32,12 +32,15 @@ local function check(key, value, kind)
     fail(key .. ' must be nonempty and contain no NUL')
   end
 end
-local types = {entry='string', output='string', output_dir='string', processor='string',
+local types = {entry='string', output='string', output_dir='string',
                stats='boolean', paths='table', shims='boolean', lowercase='boolean',
                bundle='boolean', minify='boolean', lint='boolean', tools='table'}
 for key, value in pairs(config) do
-  if not types[key] then fail('unknown key: ' .. tostring(key)) end
-  check(key, value, types[key])
+  if key == 'processor' then
+    if type(value) == 'string' then check(key, value, 'string')
+    elseif type(value) ~= 'table' then fail('processor must be a string or a table') end
+  elseif types[key] then check(key, value, types[key])
+  else fail('unknown key: ' .. tostring(key)) end
 end
 if not config.entry then fail('entry is required') end
 if config.output and config.output_dir then fail('output and output_dir are mutually exclusive') end
@@ -51,22 +54,52 @@ local function emit(key, value) assert(io.write(key, '\0', tostring(value), '\0'
 emit('entry', absolute(config.entry))
 emit('output', absolute(config.output or (config.output_dir and config.output_dir .. '/game.p8') or 'game.p8'))
 emit('stats', config.stats or false)
-local preset = config.processor == 'shrinko8'
-if config.processor and not preset and (config.minify ~= nil or config.lint ~= nil) then
-  fail('minify and lint cannot be combined with this processor')
+local function array(key, values)
+  check(key, values, 'table')
+  local count, highest = 0, 0
+  for index in pairs(values) do
+    if type(index) ~= 'number' or index < 1 or index % 1 ~= 0 then fail(key .. ' must be a dense array') end
+    count, highest = count + 1, math.max(highest, index)
+  end
+  if count ~= highest then fail(key .. ' must be a dense array') end
+  return ipairs(values)
 end
-local implicit = not config.processor and (config.minify or config.lint)
-emit('processor', executable(config.processor or (implicit and 'shrinko8' or 'none')))
-emit('minify', config.minify == true or (preset and config.minify == nil))
-emit('lint', config.lint == true or (preset and config.lint == nil))
-local paths, count, highest = config.paths or {}, 0, 0
-for key, path in pairs(paths) do
-  if type(key) ~= 'number' or key < 1 or key % 1 ~= 0 then fail('paths must be a dense array') end
+local spec = config.processor
+local preset, command, args
+if type(spec) == 'table' then
+  for key in pairs(spec) do
+    if key ~= 'preset' and key ~= 'command' and key ~= 'args' then fail('unknown processor field: ' .. tostring(key)) end
+  end
+  if (spec.preset == nil) == (spec.command == nil) then fail('processor requires exactly one of preset or command') end
+  preset, command, args = spec.preset, spec.command, spec.args
+  if preset ~= nil and preset ~= 'shrinko8' then fail('processor.preset must be shrinko8') end
+  if command ~= nil then check('processor.command', command, 'string') end
+elseif spec == 'shrinko8' then preset = spec
+elseif spec ~= 'none' then command = spec end
+if spec and (not preset or args ~= nil) and (config.minify ~= nil or config.lint ~= nil) then
+  fail('minify and lint cannot be combined with this processor configuration')
+end
+if args ~= nil then
+  local input, output = false, false
+  for _, value in array('processor.args', args) do
+    if type(value) ~= 'string' or value:find('\0', 1, true) then fail('processor.args items must be strings without NUL') end
+    if value == '{input}' then input = true end
+    if value == '{output}' then output = true end
+    emit('processor_arg', value)
+  end
+  if not (input and output) then fail('processor.args requires standalone {input} and {output}') end
+else
+  if config.lint or (preset and config.lint == nil) then emit('processor_arg', '--lint') end
+  if config.minify or (preset and config.minify == nil) then emit('processor_arg', '--minify-safe-only') end
+  emit('processor_arg', '{input}'); emit('processor_arg', '{output}')
+end
+if command then
+  emit('processor', 'command'); emit('processor_command', executable(command))
+elseif preset or config.minify or config.lint then emit('processor', 'shrinko8') end
+for _, path in array('paths', config.paths or {}) do
   check('paths item', path, 'string')
-  count, highest = count + 1, math.max(highest, key)
+  emit('flag', '--path'); emit('flag', absolute(path))
 end
-if count ~= highest then fail('paths must be a dense array') end
-for _, path in ipairs(paths) do emit('flag', '--path'); emit('flag', absolute(path)) end
 if config.shims then emit('flag', '--shims') end
 if config.lowercase then emit('flag', '--lowercase') end
 if config.bundle == false then emit('flag', '--no-bundle') end
@@ -80,6 +113,12 @@ assert(io.flush())
 LUA
   while IFS= read -r -d '' key && IFS= read -r -d '' value; do
     case $key in
+      processor_arg)
+        case $value in
+          '{input}') value=$generated ;;
+          '{output}') value=$processed ;;
+        esac
+        processor_args+=("$value") ;;
       flag) compiler_flags+=("$value") ;;
       *) printf -v "$key" '%s' "$value" ;;
     esac
@@ -237,8 +276,8 @@ report_lua() {
 
 mode=explicit
 caller=$PWD
-entry='' output=game.p8 processor=none stats=false minify=false lint=false
-compiler_flags=()
+entry='' output=game.p8 processor=none processor_command='' stats=false
+compiler_flags=() processor_args=()
 tool_tl=tl tool_fennel=fennel tool_moonc=moonc tool_yue=yue tool_darklua=darklua
 tool_tstl='' tool_shrinko8='' tool_player=''
 if [[ ${1:-} == --help ]]; then usage; exit 0; fi
@@ -255,12 +294,12 @@ staged=
 cleanup() { rm -rf "$work"; if [[ -n $staged ]]; then rm -f "$staged"; fi; }
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
+generated=$work/generated.lua
+processed=$work/processed.lua
 if [[ $mode != explicit ]]; then find_project; read_project; fi
 [[ $entry == /* ]] || entry=$PWD/$entry
 [[ -f $entry ]] || die "entry not found: $entry"
 if [[ $mode == explicit ]]; then select_player; fi
-generated=$work/generated.lua
-processed=$work/processed.lua
 native=false
 compile_entry
 if [[ $stats == true ]]; then
@@ -273,11 +312,8 @@ if [[ $stats == true ]]; then
 fi
 case $processor in
   none) processed=$generated ;;
-  shrinko8) flags=()
-            if [[ $lint == true ]]; then flags+=(--lint); fi
-            if [[ $minify == true ]]; then flags+=(--minify-safe-only); fi
-            shrinko8 ${flags[@]+"${flags[@]}"} "$generated" "$processed" ;;
-  *) run_tool "$processor" "$generated" "$processed" ;;
+  shrinko8) shrinko8 "${processor_args[@]}" ;;
+  command) run_tool "$processor_command" "${processor_args[@]}" ;;
 esac
 [[ -f $processed ]] || die 'processor did not produce an output file'
 if [[ $stats == true ]]; then report_lua processed "$processed"; fi

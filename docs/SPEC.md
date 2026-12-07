@@ -36,20 +36,9 @@ The input filename selects the source dialect. The first form reads the `__lua__
 
 The entry extension selects the language compiler. For a TypeScript project, phase8 searches from the entry directory up to the project root for `tsconfig.json`. It searches upward for `node_modules/.bin/tstl` unless `tools.tstl` is set. The compiler can be installed at a workspace root. Install dependencies once; `build` and `run` do not invoke npm.
 
-| Project setting | Meaning |
-| --- | --- |
-| `entry` | Required source file. A `.pico.lua` entry is already native code. |
-| `output` | Destination `.p8` file. Defaults to `game.p8`. Missing parent directories are created. |
-| `output_dir` | Alternative to `output`. For example, `output_dir = "dist"` writes `dist/game.p8`. |
-| `paths` | Extra module search directories in order, like repeated `--path` flags. The entry directory is searched first. |
-| `shims`, `lowercase` | Set either to `true` for `--shims` or `--lowercase`. Both default to `false`. |
-| `bundle` | Defaults to `true`. Set `false` for `--no-bundle`. |
-| `minify`, `lint` | Set either to `true` to use shrinko8 for that step. Both default to `false` unless you select the `shrinko8` preset. |
-| `processor` | An executable that reads and writes the two Lua paths passed to it, or the `shrinko8` preset (lint and minify by default). For a custom executable or `"none"`, leave `minify` and `lint` unset. |
-| `tools` | Override executables by name. Supported keys are `shrinko8`, `fennel`, `tl`, `moonc`, `yue`, `darklua`, `tstl` and `player`. |
-| `stats` | Set `true` to report physical lines in the entry and token counts for generated and processed PICO-8 Lua. Defaults to `false`. |
+Return a Lua table, for example `return { entry = "main.fnl" }`. The [project configuration reference](https://horv.co/phase8/package.html#config-reference) lists every field, its default and the available tool overrides.
 
-Return a Lua table, for example `return { entry = "main.fnl", stats = true }`. Use strings for executable names and paths. For example, `tools = { shrinko8 = "./tools/shrinko8" }` selects the same executable for minification, lint and token counts. A name without a slash is looked up on PATH. A configured `player` receives the cartridge path; the player environment variables take precedence. The configuration has no global functions such as `require` or `os.execute`. Build only projects whose configured executables you trust. Without a `tools.shrinko8` override, phase8 runs shrinko8 through uv. A failed processor stops the build before the output cartridge is replaced.
+A project can build without a processor. When configured, a processor reads generated PICO-8 Lua and writes processed PICO-8 Lua before phase8 packages it. The shrinko8 preset runs an external executable. A custom executable receives ordinary arguments, not a shell command. A failed processor stops the build before the previous cartridge is replaced.
 
 ## Standard Lua source syntax
 
