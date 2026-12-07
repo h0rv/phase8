@@ -36,13 +36,13 @@ Compare the input and output counts against PICO-8’s 8,192-token limit. To ins
 
 ## Run a game
 
-Choose a language in the [bouncing ball example](https://horv.co/phase8/ball.html) and copy its files into your own directory. The LuaRocks install includes `phase8-run`. With Bash, the language compiler and PICO-8 installed, you can run a game from that directory. For example, with Teal installed:
+Choose a language in the [bouncing ball example](https://horv.co/phase8/ball.html) and copy its files into your own directory. Install Bash and either the [FAKE-08 desktop player](https://github.com/jtothebell/fake-08) or licensed PICO-8. Run your game from the folder where you saved the files. For example, with Teal installed:
 
 ```sh
-phase8-run main.tl
+phase8 run main.tl
 ```
 
-Put `pico8` on your PATH or set `PICO8` to the executable path. The runner opens a temporary code-only cartridge and removes it when the console exits. It does not require mise or shrinko8. For a game written in standard Lua, you do not need a frontend compiler.
+Put `FAKE08` or `pico8` on your PATH, or set `FAKE08` or `PICO8` to the player executable. The runner opens a temporary cartridge. Close the player, edit the source and repeat the command to try the change. For a game written in standard Lua, you do not need a frontend compiler.
 
 ## Develop phase8
 

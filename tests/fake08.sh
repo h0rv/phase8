@@ -68,5 +68,16 @@ for entry in "$root"/examples/*/main.*; do
   for extra in "${entry%/*}/"{package.json,tsconfig.json,pico8.d.ts,darklua.json}; do
     if [[ -f $extra ]]; then cp "$extra" "$project/"; fi
   done
-  (cd "$project"; if [[ -f package.json ]]; then npm install --ignore-scripts; fi; phase8-run "${entry##*/}")
+  (cd "$project"; if [[ -f package.json ]]; then npm install --ignore-scripts; fi; phase8 run "${entry##*/}")
 done
+# The SDL desktop player takes the cartridge path without PICO-8's -run flag.
+cat > "$work/test-fake08" <<'PLAYER'
+#!/usr/bin/env bash
+set -eu
+test "$#" = 1
+cd "$REPLAY_DIR"
+exec ./replay "$1" ball
+PLAYER
+chmod +x "$work/test-fake08"
+cp "$root/examples/lua/main.lua" "$work/player's ball.lua"
+FAKE08="$work/test-fake08" phase8 run "player's ball.lua"

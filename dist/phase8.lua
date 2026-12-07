@@ -1562,7 +1562,7 @@ package.preload["src.codegen"] = package.preload["src.codegen"] or function(...)
 end
 local _local_175_ = require("src.bundler")
 local compile = _local_175_.compile
-local usage = "usage: phase8 <entry.lua> -o <out.lua> [--path <dir>] [--shims] [--lowercase] [--no-bundle]"
+local usage = "usage: phase8 <entry.lua> -o <out.lua> [--path <dir>] [--shims] [--lowercase] [--no-bundle]\n       phase8 run <entry>"
 local function die(msg)
   return error(("phase8:1:1: error: " .. msg), 0)
 end
@@ -1628,6 +1628,22 @@ local function main(args)
 end
 if ((1 == #arg) and ((arg[1] == "--help") or (arg[1] == "-h"))) then
   return print(usage)
+elseif (arg[1] == "run") then
+  if (2 ~= #arg) then
+    io.stderr:write(usage, "\n")
+    return os.exit(2)
+  else
+    local quoted = string.gsub(arg[2], "'", "'\\''")
+    local ok, _, status = os.execute(("phase8-run '" .. quoted .. "'"))
+    local function _183_(...)
+      if ok then
+        return 0
+      else
+        return (status or 1)
+      end
+    end
+    return os.exit(_183_(...))
+  end
 else
   local ok, err = pcall(main, arg)
   if not ok then

@@ -45,7 +45,7 @@ local function size_table()
   end
   return '<table><caption>Lua bouncing ball, measured at build time</caption><thead><tr><th scope="col">Code size</th><th scope="col">Before minifying</th><th scope="col">After</th><th scope="col">Cart limit</th></tr></thead><tbody>' .. table.concat(rows) .. '</tbody></table>'
 end
-local topics = {{'index','Get started'},{'tools','Build the examples'},{'modules','Import modules'},{'package','Package a cartridge'},{'compatibility','Runtime limits'}}
+local topics = {{'index','Get started'},{'tools','Run a game'},{'modules','Import modules'},{'package','Package a cartridge'},{'compatibility','Runtime limits'}}
 local function navigation(current)
   local function group(label, links)
     local items = {}
@@ -69,7 +69,7 @@ page('index','Lua for PICO-8', [[<p class="lead">Write your game in standard Lua
 <h2>Install phase8</h2><p>With Git and LuaRocks for Lua 5.4 or 5.5 installed, run this from any directory:</p>]] .. shell('luarocks install https://raw.githubusercontent.com/h0rv/phase8/main/phase8-scm-1.rockspec') .. [[
 <h2>Compile a file</h2><p>Save this code as <code>main.lua</code>. It uses the Lua standard library to round a number down.</p>]] .. source('function _draw()\n  print(math.floor(3.75))\nend') .. [[<p>In the same directory, run:</p>]] .. shell('phase8 main.lua -o game.pico.lua') .. [[<p>Open <code>game.pico.lua</code>. The call to <code>math.floor</code> is now a call to <code>flr</code>, the PICO-8 equivalent. Phase8 writes source code, not a cartridge.</p>
 <p>To run this code on the console, <a href="package.html">package a cartridge</a>. For a program with motion and graphics, try the <a href="ball.html">bouncing ball example</a> and switch between languages.</p>]])
-page('tools','Build the examples', [[<p><a href="index.html">Install phase8 with LuaRocks</a> to get the <code>phase8-run</code> command. You need Bash and a licensed copy of PICO-8. Put the <code>pico8</code> executable on your PATH, or set <code>PICO8</code> to its full path.</p><p>Choose a language in the <a href="ball.html">bouncing ball example</a>. Save the files in your own directory and install the compiler listed for that language. For example, with Teal installed, run:</p>]] .. shell('phase8-run main.tl') .. [[<p>The runner compiles the entry file, opens a temporary cartridge in PICO-8 and removes it when PICO-8 exits. It does not install tools or minify your code. To keep a cartridge, see <a href="package.html">Package a cartridge</a>.</p>]])
+page('tools','Run a game', [[<p>Write code in your editor and use a player to try it. You do not need the PICO-8 editor or a phase8 checkout.</p><h2>Choose a player</h2><p><a href="index.html">Install phase8</a>. The run command needs Bash and either the <a href="https://github.com/jtothebell/fake-08">FAKE-08 desktop player</a> or licensed PICO-8. Put <code>FAKE08</code> or <code>pico8</code> on your PATH. Phase8 tries the emulator first. If the executable is elsewhere, set its path in your shell:</p>]] .. shell('export FAKE08="/path/to/FAKE08"') .. [[<p>Use the desktop executable, not a libretro core file. To select licensed PICO-8 instead, unset <code>FAKE08</code> and set <code>PICO8</code> to its executable path.</p><h2>Edit, run and repeat</h2><p>Copy the <a href="ball.html#lua">Lua ball example</a> into <code>main.lua</code> in a new folder. Open a terminal in that folder and run:</p>]] .. shell('phase8 run main.lua') .. [[<p>Close the player. In your editor, change the starting speed from 2 to 4 and save. Run the same command again. The ball should now move twice as fast.</p><p>Each run rebuilds a temporary cartridge from your saved files. It does not watch for changes or minify code. For Teal, install Teal and run <code>phase8 run main.tl</code> instead. To keep a cartridge, see <a href="package.html">Package a cartridge</a>.</p><p>FAKE-08 is an emulator. Check your final game in PICO-8 if that is where you plan to release it.</p>]])
 page('modules','Import modules', [[<p>Split your game into Lua files and import each module by name. Start with this directory layout:</p>]] .. code('main.lua\ngame/\n  physics.lua') .. [[<p>In <code>main.lua</code>, import the module:</p>]] .. source('local physics = require("game.physics")') .. [[<p>When you compile <code>main.lua</code>, phase8 looks for <code>game/physics.lua</code>, then <code>game/physics/init.lua</code>. It includes each module once. Imports must use string literals; dynamic or circular imports are errors.</p>
 <h2>Add a search directory</h2><p>If modules live under <code>vendor/</code>, add that directory after the entry directory in the search order:</p>]] .. shell('phase8 main.lua --path vendor -o game.pico.lua') .. [[<p>Repeat <code>--path</code> for additional directories. Phase8 does not install dependencies or supply native libraries.</p>]])
 page('package','Package a cartridge', [[<p>A <code>.p8</code> cartridge is a file you can open in PICO-8. Use <a href="https://github.com/thisismypassport/shrinko8">shrinko8</a> to package your compiled Lua. Phase8 and shrinko8 are independent tools.</p>
@@ -81,6 +81,7 @@ page('compatibility','Runtime limits', [[<p>Translating a program does not chang
 <h2>Memory</h2><p>Bundling keeps module locals in separate scopes, but each module still costs one outer local. Passing the token check does not guarantee that a cart fits the runtime’s local or heap limits.</p>
 <p>See the <a href="https://github.com/h0rv/phase8/blob/main/docs/compatibility.md">tested corner cases</a> and the <a href="https://github.com/h0rv/phase8/blob/main/docs/SPEC.md">compiler reference</a> for individual rewrites and diagnostics.</p>]])
 local native = assert(read('examples/pico8/ball.p8'):match('\n__lua__\n(.+)$'))
+local websites = {lua='https://www.lua.org/', pico8='https://www.lexaloffle.com/pico-8.php', teal='https://teal-language.org/', fennel='https://fennel-lang.org/', moonscript='https://moonscript.org/', yuescript='https://yuescript.org/', typescript='https://www.typescriptlang.org/', luau='https://luau.org/'}
 local choices = {{'pico8','PICO-8 Lua'},table.unpack(guides)}
 local function panel(id, name, content)
   local tabs = {}
@@ -90,7 +91,7 @@ local function panel(id, name, content)
   local url = 'ball.html#' .. id
   local f = assert(io.open(out .. '/' .. id .. '.html','w'))
   f:write('<!doctype html><html lang="en"><meta charset="utf-8"><title>Bouncing ball</title><meta http-equiv="refresh" content="0;url=' .. url .. '"><a href="' .. url .. '">Bouncing ball in ' .. name .. '</a></html>'); f:close()
-  return '<section class="language" id="' .. id .. '"><nav class="choices" aria-label="Choose a language">' .. table.concat(tabs,' ') .. '</nav><h2>' .. name .. '</h2>' .. content .. '</section>'
+  return '<section class="language" id="' .. id .. '"><nav class="choices" aria-label="Choose a language">' .. table.concat(tabs,' ') .. '</nav><h2><a href="' .. websites[id] .. '">' .. name .. '</a></h2>' .. content .. '</section>'
 end
 local panels = {panel('pico8','PICO-8 Lua','<p>This is the native reference. Paste the code into the PICO-8 editor and press Ctrl+R. No compiler is needed.</p>' .. source(native))}
 local tools = {lua='No frontend compiler is needed.',teal='Install Teal (tl).',fennel='Install Fennel (fennel).',moonscript='Install MoonScript (moonc).',yuescript='Install YueScript (yue).',luau='Install darklua.',typescript='Install Node.js and npm.'}
@@ -102,7 +103,7 @@ for _, g in ipairs(guides) do
   for _, extra in ipairs(extras[dir] or {}) do
     body = body .. '<figure><figcaption>' .. extra .. '</figcaption>' .. code(escape(read('examples/' .. dir .. '/' .. extra))) .. '</figure>'
   end
-  body = body .. '<h3>Run it</h3><p>' .. tools[dir] .. ' With <a href="tools.html">phase8-run and PICO-8 set up</a>, run this in the directory where you saved the files:</p>' .. shell((dir=='typescript' and 'npm install\n' or '') .. 'phase8-run ' .. file)
+  body = body .. '<h3>Run it</h3><p>' .. tools[dir] .. ' With <a href="tools.html">phase8 and a player set up</a>, run this in the directory where you saved the files:</p>' .. shell((dir=='typescript' and 'npm install\n' or '') .. 'phase8 run ' .. file)
   local manual = '<details><summary>Inspect the generated Lua</summary>' .. shell((compile and compile .. '\n' or '') .. 'phase8 main.lua -o game.pico.lua') .. '</details>'
   panels[#panels+1] = panel(dir,name,body .. manual)
 end

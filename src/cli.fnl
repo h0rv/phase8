@@ -1,6 +1,6 @@
 (local {: compile} (require :src.bundler))
 (local usage
-       "usage: phase8 <entry.lua> -o <out.lua> [--path <dir>] [--shims] [--lowercase] [--no-bundle]")
+       "usage: phase8 <entry.lua> -o <out.lua> [--path <dir>] [--shims] [--lowercase] [--no-bundle]\n       phase8 run <entry>")
 
 (fn die [msg] (error (.. "phase8:1:1: error: " msg) 0))
 (fn main [args]
@@ -36,5 +36,12 @@
 
 (if (and (= 1 (length arg)) (or (= (. arg 1) "--help") (= (. arg 1) "-h")))
     (print usage)
+    (= (. arg 1) :run)
+    (if (not= 2 (length arg)) (do
+                                (io.stderr:write usage "\n")
+                                (os.exit 2))
+        (let [quoted (string.gsub (. arg 2) "'" "'\\''")
+              (ok _ status) (os.execute (.. "phase8-run '" quoted "'"))]
+          (os.exit (if ok 0 (or status 1)))))
     (let [(ok err) (pcall main arg)]
       (when (not ok) (io.stderr:write (tostring err) "\n") (os.exit 1))))
