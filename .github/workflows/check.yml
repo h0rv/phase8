@@ -11,6 +11,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: jdx/mise-action@v3
+      - name: Install the CLI with LuaRocks
+        run: |
+          mise exec -- luarocks make --tree="$RUNNER_TEMP/rocks" phase8-scm-1.rockspec
+          "$RUNNER_TEMP/rocks/bin/phase8" tests/fixtures/game/main.lua -o "$RUNNER_TEMP/beacon.lua"
       - run: mise run check
       - run: mise run e2e
       - name: Verify the Lua 5.5 host

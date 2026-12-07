@@ -1,47 +1,80 @@
--- Render a single static page. The code sample comes from the tested game.
-local f = assert(io.open('tests/fixtures/game/steer.lua', 'r'))
-local source = assert(f:read('a')):gsub('%s+$', '')
+-- Color the words used in the example at build time. No client-side highlighter.
+local function escape(s)
+  return (s:gsub('&', '&amp;'):gsub('<', '&lt;'):gsub('>', '&gt;'))
+end
+local function highlight(s, words)
+  return (escape(s):gsub('[%w_]+', function(word)
+    local color = words[word]
+    return color and ('<span class="' .. color .. '">' .. word .. '</span>') or word
+  end))
+end
+local f = assert(io.open('tests/fixtures/teal/bounce.tl', 'r'))
+local teal = assert(f:read('a')):gsub('%s+$', '')
 f:close()
-source = source:gsub('&', '&amp;'):gsub('<', '&lt;'):gsub('>', '&gt;')
+local tokens = {number = 'type'}
+for word in ('return function local if or then end'):gmatch('%S+') do tokens[word] = 'kw' end
+local function shell(s)
+  return ('\n' .. escape(s)):gsub('\n([%w_.]+)', '\n<span class="cmd">%1</span>'):sub(2)
+end
+
+-- shrinko8's machine-readable counts: count:None:metric:value:limit.
+local function counts(path)
+  local result = {}
+  for line in io.lines(path) do
+    local key, n, limit = line:match('^count:None:(%w+):(%d+):(%d+)$')
+    if key then result[key] = {n, limit} end
+  end
+  return result
+end
+local before, after = counts(assert(arg[1])), counts(assert(arg[2]))
+local rows = {}
+for _, metric in ipairs({{'tokens', 'Tokens'}, {'chars', 'Code characters'}, {'compressed', 'Compressed code (bytes)'}}) do
+  local a, b = assert(before[metric[1]]), assert(after[metric[1]])
+  assert(a[2] == b[2], 'inconsistent shrinko8 limits')
+  rows[#rows + 1] = ('<tr><th scope="row">%s</th><td>%s</td><td>%s</td><td>%s</td></tr>'):format(metric[2], a[1], b[1], b[2])
+end
 
 io.write([[<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Compile Lua, Fennel, Teal and MoonScript games for PICO-8.">
+<meta name="description" content="Translate standard Lua to PICO-8 Lua and bundle local modules.">
 <title>phase8 · Lua for PICO-8</title>
-<link rel="icon" href="lua_pico_8.png">
-<link rel="stylesheet" href="style.css">
+<link rel="icon" href="lua_pico_8.png"><link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header><a class="wordmark" href="#top">phase8</a><nav aria-label="Main"><a href="#start">Quick start</a><a href="https://github.com/h0rv/phase8">Source</a></nav></header>
+<header><a class="brand" href="#top"><img src="phase8-lockup.png" width="264" height="90" alt="phase8"></a><a href="https://github.com/h0rv/phase8">GitHub</a></header>
 <main id="top">
-<section class="intro">
-  <div><h1>Lua games<br>for PICO-8.</h1>
-  <p>Write your game in Lua, Fennel, Teal or MoonScript. Phase8 bundles the modules and translates the code to PICO-8 Lua.</p>
-  <a class="button" href="phase8.lua" download>Download phase8.lua</a></div>
-  <figure><img src="lua_pico_8.png" width="168" height="168" alt="Pixel art Lua moon"><figcaption>PHASE8 <span>●</span></figcaption></figure>
+<h1>Lua for PICO-8</h1>
+<p class="lead">Phase8 takes standard Lua as input and writes PICO-8 Lua. It bundles local <code>require</code> imports into the output file.</p>
+<ol class="flow" aria-label="Build stages"><li><small>Input</small>Standard Lua</li><li><small>phase8</small>PICO-8 Lua</li><li><small>shrinko8 (optional)</small>.p8 cartridge</li></ol>
+<p>The input can be handwritten or generated. For example, you can type-check a game with <a href="https://github.com/h0rv/phase8/tree/main/tests/fixtures/teal">Teal</a>, then pass its Lua output to phase8. The <a href="https://github.com/h0rv/phase8/tree/main/tests/fixtures/fennel">Fennel</a> and <a href="https://github.com/h0rv/phase8/tree/main/tests/fixtures/moon">MoonScript</a> examples work the same way.</p>
+
+<section><h2>Install and run</h2>
+<p>Install the CLI with LuaRocks for Lua 5.4 or 5.5:</p>
+<pre><code>]], shell([[luarocks install https://raw.githubusercontent.com/h0rv/phase8/main/phase8-scm-1.rockspec
+phase8 main.lua -o game.pico.lua]]), [[</code></pre>
+<p>Start with the file that defines your console hooks. Phase8 resolves <code>require("game.physics")</code> to <code>game/physics.lua</code> or <code>game/physics/init.lua</code> relative to that file. Add another module directory with <code>--path DIR</code>.</p>
 </section>
-<section id="start"><h2>Build a cartridge</h2>
-<p>Clone the source. With <a href="https://mise.jdx.dev/">mise</a> and a C compiler with make installed, run:</p>
-<pre><code>git clone https://github.com/h0rv/phase8.git
-cd phase8
-mise trust &amp;&amp; mise install
-mise run cart tests/fixtures/game/main.lua beacon.p8</code></pre>
-<p>Open <a href="beacon.p8" download>beacon.p8</a> in PICO-8. Move left or right to collect the gold beacon.</p>
+<section><h2>Example: compiling from Teal</h2>
+<p>This movement function uses Teal’s type annotations. Teal checks the types; phase8 only sees the generated Lua.</p>
+<figure><figcaption>bounce.tl</figcaption><pre><code>]], highlight(teal, tokens), [[</code></pre></figure>
+<p>From the <a href="https://github.com/h0rv/phase8/tree/main/tests/fixtures/teal">example directory</a>, generate both modules before bundling the entry file:</p>
+<pre><code>]], shell([[tl gen --gen-target 5.3 --gen-compat off bounce.tl
+tl gen --gen-target 5.3 --gen-compat off main.tl
+phase8 main.lua -o game.pico.lua]]), [[</code></pre>
 </section>
-<section><h2>Inside the game</h2>
-<p>The entry file defines <code>_update60</code> and <code>_draw</code>. It calls <code>require("steer")</code> for movement.</p>
-<div class="sample"><div class="filename">steer.lua</div><pre><code>]], source, [[</code></pre></div>
-<p>For another language, pass its entry file to the same <code>cart</code> command. See the <a href="https://github.com/h0rv/phase8/tree/main/tests/fixtures/fennel">Fennel</a>, <a href="https://github.com/h0rv/phase8/tree/main/tests/fixtures/teal">Teal</a> and <a href="https://github.com/h0rv/phase8/tree/main/tests/fixtures/moon">MoonScript</a> examples.</p>
+<section><h2>Count tokens and package a cart</h2>
+<p>Phase8 does not minify or package code. Run <a href="https://github.com/thisismypassport/shrinko8">shrinko8</a> separately to do either. Here’s the packaging step for Beacon Run, using the <a href="beacon.lua" download>Lua output</a> from phase8:</p>
+<pre><code>]], shell([[shrinko8.py beacon.lua beacon.p8 --lint \
+  --minify-safe-only --input-count --count]]), [[</code></pre>
+<table><caption><a href="beacon.p8" download>Beacon Run</a>, measured at build time</caption><thead><tr><th scope="col">Code size</th><th scope="col">Before minifying</th><th scope="col">After</th><th scope="col">Cart limit</th></tr></thead><tbody>]], table.concat(rows), [[</tbody></table>
+<p>Tokens count language elements, not bytes. Shorter variable names can save characters without saving a token. The compressed size here measures code, not the whole <code>.p8</code> file.</p>
 </section>
-<section><h2>Just want the Lua?</h2>
-<p>The standalone compiler needs Lua 5.4 or 5.5. No mise or Fennel needed.</p>
-<pre><code>lua phase8.lua main.lua -o game.pico.lua</code></pre>
-<p>Read the <a href="https://github.com/h0rv/phase8/blob/main/docs/compatibility.md">compatibility notes</a> before relying on desktop Lua arithmetic or library behavior.</p>
+<section><h2>Can I use a Lua library?</h2>
+<p>Yes, if its source and dependencies use features available on PICO-8. Phase8 bundles static imports; it does not install packages or supply desktop APIs. Libraries that need native modules or file I/O won’t work. Check the <a href="https://github.com/h0rv/phase8/blob/main/docs/compatibility.md">compatibility notes</a> for runtime differences.</p>
 </section>
-</main>
-<footer><span>phase8</span><a href="https://github.com/h0rv/phase8/blob/main/docs/SPEC.md">Compiler spec</a></footer>
+</main><footer><a href="phase8.lua" download>Download the standalone compiler</a> (Lua 5.4 or 5.5)</footer>
 </body></html>
 ]])

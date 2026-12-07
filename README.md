@@ -1,33 +1,39 @@
-![phase8 logo](assets/lua_pico_8.png)
+<img src="assets/phase8-lockup.png" width="264" alt="phase8">
 
-# phase8
+# Lua for PICO-8
 
-Write PICO-8 games in Lua, Fennel, Teal or MoonScript. Phase8 translates the Lua and bundles imported modules. Shrinko8 packages the cartridge.
+Phase8 is a CLI that translates standard Lua to PICO-8 Lua. It resolves static `require` calls and bundles the modules into one source file. The input can be handwritten Lua or the output of another compiler.
 
-## Make a game
+## Install and run
 
-Install [mise](https://mise.jdx.dev/) and your system's C/C++ build tools, then run:
-
-```sh
-mise trust && mise install
-mise run cart tests/fixtures/game/main.lua beacon.p8
-```
-
-Open `beacon.p8` in PICO-8. Use left and right to collect the beacon. To make your own game, copy [`main.lua`](tests/fixtures/game/main.lua) and [`steer.lua`](tests/fixtures/game/steer.lua) into a directory and edit them. Define the console hooks in `main.lua`. Import other files with `require("module")`.
-
-The same command accepts `.fnl`, `.tl` and `.moon` entries. Keep each game in its own directory: `cart` compiles sources of the entry's language beneath it. The [Fennel](tests/fixtures/fennel), [Teal](tests/fixtures/teal) and [MoonScript](tests/fixtures/moon) examples each have two files.
-
-## Use just the compiler
-
-With Lua 5.4 or 5.5, no other tools are needed:
+Install from the project rockspec with LuaRocks for Lua 5.4 or 5.5:
 
 ```sh
-lua dist/phase8.lua main.lua -o game.pico.lua
+luarocks install https://raw.githubusercontent.com/h0rv/phase8/main/phase8-scm-1.rockspec
+phase8 main.lua -o game.pico.lua
 ```
 
-Add search directories with `--path DIR`. Use `--shims` for `table.concat`, `--lowercase` to rename identifiers, or `--no-bundle` to leave imports in place. See the [compatibility notes](docs/compatibility.md) for fixed point arithmetic, memory limits and differences from desktop Lua.
+`main.lua` is your entry file. Define the PICO-8 hooks there. A call to `require("game.physics")` includes `game/physics.lua` or `game/physics/init.lua` relative to the entry directory. Use `--path DIR` to add a module directory. Only Lua source that can run on PICO-8 can be bundled; native libraries and desktop APIs are not provided. See the [compatibility notes](docs/compatibility.md).
 
-## Work on phase8
+To use [Fennel](tests/fixtures/fennel), [Teal](tests/fixtures/teal) or [MoonScript](tests/fixtures/moon), compile the game and its dependencies to Lua first. Phase8 runs **after** the language compiler. The standalone [phase8.lua](dist/phase8.lua) is the same CLI and can also be run with `lua dist/phase8.lua`.
+
+## Count and package with shrinko8
+
+Phase8 leaves its output unminified. To produce a cartridge with the separate [shrinko8](https://github.com/thisismypassport/shrinko8) tool:
+
+```sh
+shrinko8.py game.pico.lua game.p8 --lint --minify-safe-only --input-count --count
+```
+
+Compare the input and output counts against PICO-8’s 8,192-token limit. To inspect code size without changing the file, run `shrinko8.py game.pico.lua --count`.
+
+## Develop and run the examples
+
+From a checkout, install [mise](https://mise.jdx.dev/) and your system’s C/C++ build tools, then run `mise trust && mise install`. The `cart` task runs the appropriate frontend, phase8 and shrinko8 in sequence:
+
+```sh
+mise run cart tests/fixtures/teal/main.tl bounce.p8
+```
 
 | Command | Purpose |
 | --- | --- |
@@ -36,6 +42,6 @@ Add search directories with `--path DIR`. Use `--shims` for `table.concat`, `--l
 | `mise run check` | Check formatting, lint, unit tests and the shipped build. |
 | `mise run e2e` | Compile and test the language examples. |
 | `mise run fake08` | Replay packaged cartridges in FAKE-08. |
-| `mise run serve` | Preview the [landing page](site/) at `http://127.0.0.1:8000`. |
+| `mise run serve` | Preview the documentation at `http://127.0.0.1:8000`. |
 
-`mise run site` writes the static page and its downloads to `_site/`. See the [test guide](tests/README.md) and [compiler spec](docs/SPEC.md) for details.
+See the [test guide](tests/README.md) and [compiler spec](docs/SPEC.md) for details.

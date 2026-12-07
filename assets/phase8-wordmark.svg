@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 7" width="216" height="42" shape-rendering="crispEdges" role="img" aria-label="phase8">
+  <g fill="#fff1e8" fill-rule="evenodd">
+    <path d="M0 0h4v1h1v3H4v1H1v2H0z M1 1v3h3V1z"/>
+    <path d="M6 0h1v3h3V0h1v7h-1V4H7v3H6z"/>
+    <path d="M13 0h3v1h1v6h-1V4h-3v3h-1V1h1z M13 1v2h3V1z"/>
+    <path d="M19 0h4v1h-4v2h3v1h1v2h-1v1h-4V6h4V4h-3V3h-1V1h1z"/>
+    <path d="M24 0h5v1h-4v2h3v1h-3v2h4v1h-5z"/>
+  </g>
+  <path fill="#ffcc78" fill-rule="evenodd" d="M31 0h3v1h1v2h-1v1h1v2h-1v1h-3V6h-1V4h1V3h-1V1h1z M31 1v2h3V1z M31 4v2h3V4z"/>
+</svg>

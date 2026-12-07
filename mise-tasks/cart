@@ -31,6 +31,6 @@ case $ext in
   *) echo "Unsupported source extension: $ext" >&2; exit 2 ;;
 esac
 lua dist/phase8.lua "$entry" --path "$project" -o "$work/cart.lua"
-python3 "$(command -v shrinko8.py)" "$work/cart.lua" "$work/cart.p8" --lint --count --minify-safe-only
+python3 "$(command -v shrinko8.py)" "$work/cart.lua" "$work/cart.p8" --lint --input-count --count --minify-safe-only
 cp "$work/cart.p8" "$out"
 printf 'Wrote %s\n' "$out"
