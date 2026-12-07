@@ -70,8 +70,5 @@ th, td { text-align: right; padding: .4rem; }
 tr > :first-child { text-align: left; }
 thead { background: #222230; }
 tbody th { font-weight: 400; }
-main dt { margin-top: .9rem; }
-main dt > code:first-child { color: #99d6ce; }
-main dd { margin: .15rem 0 .6rem; color: #d0cdd7; }
 details { margin-top: 2rem; }
 summary { cursor: pointer; }

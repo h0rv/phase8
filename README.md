@@ -45,14 +45,14 @@ return {
 }
 ```
 
-From the game directory or any directory inside it, `phase8 build` writes `build/game.p8`. `phase8 run` builds and opens it. Only `entry` is required. This example uses external shrinko8 for minification and token counts. Install uv to run the pinned version, or set `tools = { shrinko8 = "shrinko8" }` to use an executable on PATH. See the [configuration reference](https://horv.co/phase8/package.html#config-reference) for all settings and custom commands.
+From the game directory or any directory inside it, `phase8 build` writes `build/game.p8`. `phase8 run` builds and opens it. Only `entry` is required. This example uses external shrinko8 for minification and token counts. Install it once with `uv tool install shrinko`. See the [configuration reference](https://horv.co/phase8/package.html#config-reference) for all settings and custom commands.
 
 ## Package a cartridge
 
-Phase8 leaves its output unminified. A `.p8` cartridge is the file you open in PICO-8. With [uv](https://docs.astral.sh/uv/) installed, run [shrinko8](https://github.com/thisismypassport/shrinko8) to build the cartridge:
+To package compiled Lua without a project file, run [shrinko8](https://github.com/thisismypassport/shrinko8) directly:
 
 ```sh
-uv tool run --from shrinko shrinko8 game.pico.lua game.p8
+shrinko8 game.pico.lua game.p8
 ```
 
 ## Run a game

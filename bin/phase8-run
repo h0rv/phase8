@@ -262,7 +262,9 @@ compile_entry() {
 }
 shrinko8() {
   if [[ -n $tool_shrinko8 ]]; then run_tool "$tool_shrinko8" "$@"
-  else uv tool run --from shrinko==1.2.7.6 shrinko8 "$@"; fi
+  elif type -P shrinko8 >/dev/null; then run_tool shrinko8 "$@"
+  elif command -v uv >/dev/null; then uv tool run --from shrinko shrinko8 "$@"
+  else die 'shrinko8 not found; install it with: uv tool install shrinko'; fi
 }
 lines() { awk 'END {print NR}' "$1"; }
 report_lua() {
