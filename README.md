@@ -20,7 +20,7 @@ Then compile your game from its own directory:
 phase8 main.lua -o game.pico.lua
 ```
 
-`main.lua` is your entry file. For languages other than Lua, run the language compiler first. Phase8 takes the generated Lua, not the original syntax or bytecode.
+This command takes Lua source. For a Fennel, Teal, MoonScript, YueScript, Luau or TypeScript game, set the source file as the [project entry](#build-a-project). Phase8 runs its compiler for you.
 
 Phase8 includes the modules your game imports by name. Add another module directory with `--path DIR`. Native libraries and desktop APIs aren’t available on the console; see the [compatibility notes](docs/compatibility.md).
 
@@ -34,7 +34,7 @@ This extracts the cartridge’s Lua section and translates PICO-8 syntax. It kee
 
 ## Build a project
 
-Save this as `phase8.lua` in the game directory:
+Save this as `phase8.config.lua` in the game directory:
 
 ```lua
 return {

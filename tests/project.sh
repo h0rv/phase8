@@ -61,7 +61,7 @@ grep -Fq "$PLAYER_MARKER" "$1"
 SH
 ln -s "$SHRINK" "$work/tools/shrinko8"
 chmod +x "$processor" "$work/tools/test player"
-config() { printf '%s\n' 'return {' "  entry = [[$entry]]," "$@" '}' > phase8.lua; }
+config() { printf '%s\n' 'return {' "  entry = [[$entry]]," "$@" '}' > phase8.config.lua; }
 output_field="  output = [[$cart]],"
 processor_field="  processor = [[./$processor]],"
 assert_events() { printf '%s\n' "$@" | diff -u - "$TRACE"; }
@@ -114,7 +114,7 @@ config "$output_field" "$processor_field"
 BREAK_PROCESSOR=1 reject_run
 assert_events process
 : > "$TRACE"
-rm phase8.lua
+rm phase8.config.lua
 reject_run
 config "$output_field" '  stats = "false",'
 reject_run
@@ -122,14 +122,14 @@ config "$output_field" '  processor = false,'
 reject_run
 config "$output_field" '  unknown = true,'
 reject_run
-printf '%s\n' 'return {' "$output_field" '}' > phase8.lua # missing entry
+printf '%s\n' 'return {' "$output_field" '}' > phase8.config.lua # missing entry
 reject_run
 config "$output_field" '  stats = ,'
 reject_run
-printf '%s\n' 'return "not a table"' > phase8.lua
+printf '%s\n' 'return "not a table"' > phase8.config.lua
 reject_run
 [[ ! -e INJECTED ]] || fail 'a path was interpreted as shell code'
-printf '%s\n' 'os.execute("touch INJECTED")' "return { entry = [[$entry]], $output_field }" > phase8.lua
+printf '%s\n' 'os.execute("touch INJECTED")' "return { entry = [[$entry]], $output_field }" > phase8.config.lua
 reject_run
 [[ ! -e INJECTED ]] || fail 'project config executed a shell command'
 
@@ -150,6 +150,7 @@ printf '%s\n' 'return "first"' > 'first lib/first.lua'
 printf '%s\n' 'return "second"' > 'second lib/second.lua'
 printf '%s\n' 'return "wrong search order"' > 'second lib/first.lua'
 printf '%s\n' 'local MixedCase={require("first"),require("second")}; printh(table.concat(MixedCase))' > "$entry"
+printf 'error("ordinary Lua source is not a manifest")\n' > from/here/phase8.lua
 from_child() { (cd from/here && phase8 "$@"); }
 cart=dist/game.p8
 config 'output_dir="dist", paths={"first lib", "second lib"}, shims=true, lowercase=true,'
@@ -206,12 +207,15 @@ cat > 'my tools/test tstl' <<'SH'
 set -eu
 while (($#)); do
   if [[ $1 == --outDir ]]; then
-    mkdir -p "$2"; printf 'printh("typescript_override")\n' > "$2/inner.lua"; exit 0
+    mkdir -p "$2"; printf 'printh("typescript_override")\n' > "$2/inner.lua"
+    node -e 'process.stdout.write(JSON.stringify({version:3,sources:[process.cwd()+"/inner.ts"],names:[],mappings:""}))' > "$2/inner.lua.map"
+    exit 0
   fi
   shift
 done
 exit 1
 SH
+printf '{}\n' > 'game src/tsconfig.json'
 chmod +x 'my tools/test tl' 'my tools/test tstl'
 for spec in 'tl tl teal_override' 'ts tstl typescript_override'; do
   read -r ext tool marker <<< "$spec"

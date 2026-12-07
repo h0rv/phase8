@@ -115,11 +115,19 @@ for (const [file, { root }] of docs) {
   }
 }
 const packaging = docs.get('package.html');
-const config = read(new URL('../site/snippets/phase8.lua', import.meta.url));
-assert(packaging && tags(packaging.root, 'pre').some(pre => text(pre) === config), 'package.html: missing verbatim phase8.lua');
+const config = read(new URL('../site/snippets/phase8.config.lua', import.meta.url));
+assert(packaging && tags(packaging.root, 'pre').some(pre => text(pre) === config), 'package.html: missing verbatim phase8.config.lua');
 const ball = docs.get('ball.html');
 assert(ball, 'missing ball.html');
 const languages = ['lua', 'teal', 'fennel', 'moonscript', 'yuescript', 'typescript', 'luau'];
+for (const id of languages) {
+  const guide = docs.get(`guide-${id}.html`).root;
+  const configFile = single(tags(guide, 'figure').filter(f => tags(f, 'figcaption').some(c => text(c) === 'phase8.config.lua')), `${id} project file`);
+  const expected = read(new URL(`../examples/${id}/phase8.config.lua`, import.meta.url));
+  assert.equal(text(single(tags(configFile, 'code'), `${id} config code`)).trimEnd(), expected.trimEnd());
+  const commands = tags(guide, 'pre').map(text).join('\n');
+  for (const command of ['phase8 run', 'phase8 build']) assert(commands.split('\n').includes(command), `${id}: missing ${command}`);
+}
 function checkCounts(id, label) {
   const pair = /(\d+) tokens unminified, (\d+) tokens minified\b/.exec(label);
   assert(pair, `${id}: missing unminified and minified token counts`);

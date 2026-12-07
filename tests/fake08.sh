@@ -63,10 +63,10 @@ for entry in "$root"/examples/*/main.*; do
   project="$work/saved files/${entry##*.}"
   mkdir -p "$project"
   cp "$entry" "$project/"
-  for extra in "${entry%/*}/"{package.json,tsconfig.json,pico8.d.ts,darklua.json,tlconfig.lua,pico8.d.tl}; do
+  for extra in "${entry%/*}/"{phase8.config.lua,package.json,package-lock.json,tsconfig.json,pico8.d.ts,darklua.json,tlconfig.lua,pico8.d.tl}; do
     if [[ -f $extra ]]; then cp "$extra" "$project/"; fi
   done
-  (cd "$project"; if [[ -f package.json ]]; then npm install --ignore-scripts; fi; phase8 run "${entry##*/}")
+  (cd "$project"; if [[ -f package.json ]]; then npm ci --ignore-scripts; fi; phase8 run; test -s game.p8)
 done
 # The SDL desktop player takes the cartridge path without PICO-8's -run flag.
 cat > "$work/test-fake08" <<'PLAYER'

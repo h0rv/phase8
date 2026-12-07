@@ -32,7 +32,9 @@ The input filename selects the source dialect. The first form reads the `__lua__
 
 ## Project builds
 
-`phase8 build` searches the current directory and its parents for the nearest `phase8.lua` and saves a code-only text cartridge. Relative project paths start in the directory containing that file. `phase8 run` does the same build, then opens the saved cartridge. `phase8 run FILE` uses a temporary cartridge instead and does not read the project file.
+`phase8 build` searches the current directory and its parents for the nearest `phase8.config.lua` and saves a code-only text cartridge. Relative project paths start in the directory containing that file. `phase8 run` does the same build, then opens the saved cartridge. `phase8 run FILE` uses a temporary cartridge instead and does not read the project file.
+
+The entry extension selects the language compiler. For a TypeScript project, phase8 searches from the entry directory up to the project root for `tsconfig.json`. It searches upward for `node_modules/.bin/tstl` unless `tools.tstl` is set. The compiler can be installed at a workspace root. Install dependencies once; `build` and `run` do not invoke npm.
 
 | Project setting | Meaning |
 | --- | --- |

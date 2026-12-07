@@ -164,7 +164,7 @@ depends = ["fmt-check", "lint", "test", "check-dist"]
 
 [tasks.e2e]
 description = "Compile, lint, package and execute the frontend fixtures"
-run = "bash tests/e2e.sh && bash tests/to-lua.sh && bash tests/project.sh"
+run = "bash tests/e2e.sh && bash tests/to-lua.sh && bash tests/project.sh && bash tests/typescript-project.sh"
 
 [tasks.fake08]
 description = "Replay a generated game and an upstream cart in FAKE-08"

@@ -4,11 +4,11 @@ set -euo pipefail
 usage() { echo 'Usage: phase8-run <entry> | phase8-run --project build|run'; }
 die() { echo "phase8-run: $*" >&2; exit 1; }
 find_project() {
-  while [[ ! -e phase8.lua && ! -L phase8.lua ]]; do
-    [[ $PWD != / ]] || die 'no phase8.lua in the current directory or its parents'
+  while [[ ! -e phase8.config.lua && ! -L phase8.config.lua ]]; do
+    [[ $PWD != / ]] || die 'no phase8.config.lua in the current directory or its parents'
     cd ..
   done
-  [[ -f phase8.lua ]] || die 'phase8.lua is not a regular file'
+  [[ -f phase8.config.lua ]] || die 'phase8.config.lua is not a regular file'
 }
 read_project() {
   local key value
@@ -16,10 +16,10 @@ read_project() {
   # Use a file rather than process substitution so a Lua error stops the build.
   lua -E - "$PWD" > "$work/config" <<'LUA'
 local function fail(message)
-  io.stderr:write('phase8-run: phase8.lua: ', message, '\n')
+  io.stderr:write('phase8-run: phase8.config.lua: ', message, '\n')
   os.exit(1)
 end
-local chunk, err = loadfile('phase8.lua', 't', {})
+local chunk, err = loadfile('phase8.config.lua', 't', {})
 if not chunk then fail(err) end
 debug.sethook(function() fail('instruction limit exceeded') end, '', 100000)
 local ok, config = pcall(chunk)
@@ -88,7 +88,7 @@ LUA
 }
 check_output() {
   [[ $output == *.p8 ]] || die 'output must end in .p8'
-  [[ ! $output -ef $entry && ! $output -ef phase8.lua ]] || die 'output would overwrite the entry or phase8.lua'
+  [[ ! $output -ef $entry && ! $output -ef phase8.config.lua ]] || die 'output would overwrite the entry or phase8.config.lua'
   [[ ! -e $output || -f $output ]] || die 'output is not a regular file'
 }
 # Resolve only executables (not shell builtins). Preserve trailing newlines.
@@ -111,9 +111,89 @@ select_player() {
   if [[ ${console[0]} == */* && ${console[0]} != /* ]]; then console[0]=$caller/${console[0]}; fi
   type -P -- "${console[0]}" >/dev/null || die "Player not found: ${console[0]}"
 }
+# Run in a subshell so physical directory traversal does not change the caller's cwd.
+compile_ts() (
+  local entry_dir stop=/ config='' dir candidate exe default_root
+  local root_flags=()
+  if [[ $mode != explicit ]]; then cd -P .; stop=$PWD; fi
+  cd -P -- "$project"
+  entry_dir=$PWD
+  [[ $stop == / || $entry_dir == "$stop" || $entry_dir == "$stop/"* ]] ||
+    die "TypeScript entry directory is outside the project: $entry_dir"
+  while :; do
+    if [[ -f tsconfig.json ]]; then config=$PWD/tsconfig.json; break; fi
+    [[ $PWD != "$stop" ]] || break
+    cd -P ..
+  done
+  [[ -n $config ]] || die "no tsconfig.json from $entry_dir through $stop"
+
+  if [[ -z $tool_tstl ]]; then
+    cd -- "$entry_dir"
+    while :; do
+      candidate=$PWD/node_modules/.bin/tstl
+      if [[ -f $candidate && -x $candidate ]]; then tool_tstl=$candidate; break; fi
+      [[ $PWD != / ]] || break
+      cd -P ..
+    done
+    [[ -n $tool_tstl ]] || die 'no installed node_modules/.bin/tstl; run npm ci (or npm install) once in the package or workspace that declares typescript-to-lua'
+  fi
+
+  mkdir "$work/ts"
+  cd -P -- "$work/ts"; dir=$PWD
+  cd -- "${config%/*}/"
+  # TS 6 diagnoses an implicit rootDir when --outDir changes the layout.
+  # Its project-mode default is the config directory. Make that explicit only
+  # for TS 6 with no configured (possibly inherited) rootDir. For standalone
+  # wrappers without a resolvable TS installation, leave the options alone.
+  exe=$(type -P -- "$tool_tstl" && printf .) || die "executable not found: $tool_tstl"
+  default_root=$(node - "${exe%$'\n.'}" "$config" <<'JS'
+const fs = require('fs');
+const fromTool = require('module').createRequire(fs.realpathSync(process.argv[2]));
+let tsPath;
+try { tsPath = fromTool.resolve('typescript'); }
+catch (err) { if (err.code === 'MODULE_NOT_FOUND') process.exit(0); throw err; }
+const ts = fromTool(tsPath), config = process.argv[3];
+if (ts.versionMajorMinor.split('.')[0] === '6') {
+  const parsed = ts.getParsedCommandLineOfConfigFile(config, {}, {
+    ...ts.sys, onUnRecoverableConfigFileDiagnostic() {},
+  });
+  if (parsed && !parsed.errors.length && !parsed.options.rootDir) process.stdout.write('yes');
+}
+JS
+  )
+  if [[ $default_root == yes ]]; then root_flags=(--rootDir "$PWD"); fi
+  run_tool "$tool_tstl" -p "$config" ${root_flags[@]+"${root_flags[@]}"} --outDir "$dir" --sourceMap true --inlineSourceMap false
+  # Match the original source, not just its basename. Leave rootDir, config
+  # inheritance, and output naming to TSTL. Pass the path back NUL-delimited.
+  node - "$dir" "$entry" > "$work/ts-entry" <<'JS'
+const fs = require('fs'), path = require('path');
+const [out, entry] = process.argv.slice(2);
+const source = fs.realpathSync(entry), matches = [];
+function visit(dir) {
+  for (const item of fs.readdirSync(dir, {withFileTypes: true})) {
+    const file = path.join(dir, item.name);
+    if (item.isDirectory()) visit(file);
+    else if (item.isFile() && file.endsWith('.lua.map')) {
+      const lua = file.slice(0, -4);
+      const map = JSON.parse(fs.readFileSync(file, 'utf8'));
+      if (fs.existsSync(lua) && map.sources.some(s => {
+        const original = path.resolve(dir, s);
+        return fs.existsSync(original) && fs.realpathSync(original) === source;
+      })) matches.push(lua);
+    }
+  }
+}
+visit(out);
+if (matches.length !== 1) {
+  console.error(`phase8-run: expected one emitted Lua source map for ${entry}, found ${matches.length}; check tsconfig inclusion and emit options`);
+  process.exit(1);
+}
+process.stdout.write(matches[0] + '\0');
+JS
+)
 compile_entry() {
-  local project name lua=$work/main.lua
-  project=${entry%/*}; project=${project:-/}; name=${entry##*/}
+  local project name lua=$work/main.lua search_root emitted
+  project=${entry%/*}; project=${project:-/}; search_root=$project; name=${entry##*/}
   if [[ $entry == *.[pP][iI][cC][oO].[lL][uU][aA] ]]; then
     [[ -z ${compiler_flags[0]:-} ]] || die 'compiler options cannot be used with a native .pico.lua entry'
     native=true
@@ -127,12 +207,19 @@ compile_entry() {
     moon) run_tool "$tool_moonc" -p "$entry" > "$lua" ;;
     yue) run_tool "$tool_yue" --target 5.1 -o "$lua" "$entry" ;;
     luau) run_tool "$tool_darklua" process --config "$project/darklua.json" "$entry" "$lua" ;;
-    ts) (cd "$project" && run_tool "$tool_tstl" -p tsconfig.json --outDir "$work/ts")
-        cp "$work/ts/${name%.ts}.lua" "$lua" ;;
+    ts) compile_ts
+        IFS= read -r -d '' emitted < "$work/ts-entry"
+        # phase8 searches beside its entry first, but TSTL require names are
+        # rooted at outDir. Do not let a nested namesake shadow a root module.
+        mkdir "$work/ts-input"
+        lua=$work/ts-input/.phase8-entry.lua
+        ln -s "$emitted" "$lua"
+        compiler_flags=(--path "$project" ${compiler_flags[@]+"${compiler_flags[@]}"})
+        search_root=$work/ts ;;
     *) die "unsupported entry: $name" ;;
   esac
   # Bash 3.2 treats an empty array as unset under nounset.
-  phase8 "$lua" --path "$project" ${compiler_flags[@]+"${compiler_flags[@]}"} -o "$generated"
+  phase8 "$lua" --path "$search_root" ${compiler_flags[@]+"${compiler_flags[@]}"} -o "$generated"
 }
 shrinko8() {
   if [[ -n $tool_shrinko8 ]]; then run_tool "$tool_shrinko8" "$@"
@@ -153,7 +240,7 @@ caller=$PWD
 entry='' output=game.p8 processor=none stats=false minify=false lint=false
 compiler_flags=()
 tool_tl=tl tool_fennel=fennel tool_moonc=moonc tool_yue=yue tool_darklua=darklua
-tool_tstl=./node_modules/.bin/tstl tool_shrinko8='' tool_player=''
+tool_tstl='' tool_shrinko8='' tool_player=''
 if [[ ${1:-} == --help ]]; then usage; exit 0; fi
 if [[ ${1:-} == --project ]]; then
   [[ $# == 2 && ( $2 == build || $2 == run ) ]] || { usage >&2; exit 2; }
