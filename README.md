@@ -51,19 +51,13 @@ From the game directory or any directory inside it, `phase8 build` writes `build
 
 ## Import PNG sprites
 
-Add an `assets` list to `phase8.config.lua`:
+The [Kenney Tiny Dungeon example](examples/kenney-assets) imports a knight from `hero.png` and draws it with the PICO-8 `spr()` function:
 
 ```lua
-return {
-  entry = "main.lua",
-  assets = {
-    { name = "hero", file = "hero.png" },
-    { name = "coins", file = "coins.png", tile = 8 },
-  },
-}
+spr(sprites.hero, 8, 8, 2, 2)
 ```
 
-Draw an 8 by 8 hero with `spr(sprites.hero, x, y)` or the first coin with `spr(sprites.coins[1], x, y)`. Phase8 converts the colors, packs the tiles and reloads changed PNGs during `phase8 dev`. PNG imports need Python with Pillow or uv. See the [sprite guide](https://horv.co/phase8/package.html#sprites) and the [playable Kenney Tiny Dungeon example](examples/kenney-assets).
+`sprites.hero` holds the knight's sprite number. The last two arguments draw two 8 by 8 cells across and two down. The [sprite guide](https://horv.co/phase8/package.html#sprites) includes the PNGs and project file. Run `phase8 dev` to see changes when you save either image.
 
 ## Package a cartridge
 

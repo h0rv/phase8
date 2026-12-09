@@ -22,25 +22,20 @@ return function(page, source, shell, figure, raw, previews)
 <p>Save this beside <code>main.lua</code>. If you just want a cartridge, keep only <code>entry</code>. You won't need shrinko8.</p>]] .. figure('phase8.config.lua',source(raw('site/snippets/phase8.config.lua'),'phase8.config.lua')) .. shell('phase8 build') .. [[
 <p>phase8 compiles the game. shrinko8 checks and minifies the generated Lua, counting tokens before and after. phase8 writes <code>build/game.p8</code>. Use <code>phase8 run</code> to build and play it.</p>
 <h2 id="sprites">Draw sprites from PNGs</h2>
-<p>Save the PNGs beside your project file. For example, use the images from the <a href="https://github.com/h0rv/phase8/tree/main/examples/kenney-assets">Kenney Tiny Dungeon example</a> (<a href="https://github.com/h0rv/phase8/blob/main/examples/kenney-assets/License.txt">CC0</a>). Use a packed grid with no gaps for a sheet, or export individual PNGs from your pixel editor. To import them, install uv or use Python 3.11 or later with Pillow. Code-only projects need neither.</p>]] .. figure('phase8.config.lua',source([[return {
-  entry = "main.lua",
-  assets = {
-    { name = "hero", file = "hero.png" },
-    {
-      name = "tiles",
-      file = "tiles.png",
-      region = {96, 112, 32, 16},
-      tile = 16,
-    },
-  },
-}]],'phase8.config.lua')) .. figure('main.lua',source([[function _draw()
-  cls()
+<p>In PICO-8, you draw a sprite with <code>spr(number, x, y)</code>. The number identifies an 8 by 8 cell on the sprite sheet. With Phase8, you can pass a name such as <code>sprites.hero</code> instead of writing the number yourself. It holds the same number that <code>spr()</code> expects.</p>
+<h3>Import the knight and chests</h3>
+<p>Save <a href="https://raw.githubusercontent.com/h0rv/phase8/main/examples/kenney-assets/hero.png" download="hero.png">hero.png</a> and <a href="https://raw.githubusercontent.com/h0rv/phase8/main/examples/kenney-assets/tiles.png" download="tiles.png">tiles.png</a> in your game directory. Both are from Kenney's <a href="https://kenney.nl/assets/tiny-dungeon">Tiny Dungeon</a> pack (<a href="https://github.com/h0rv/phase8/blob/main/examples/kenney-assets/License.txt">CC0</a>). PNG imports need uv or Python 3.11 or later with Pillow.</p>]] .. figure('phase8.config.lua',source(raw('examples/kenney-assets/phase8.config.lua'),'phase8.config.lua')) .. [[
+<p>The knight uses the whole 16 by 16 image. For the chests, <code>region</code> selects a 32 by 16 rectangle starting at pixel (96, 112). Setting <code>tile = 16</code> splits it into two sprites, from left to right.</p>
+<h3>Draw them in PICO-8</h3>]] .. figure('game.lua',source([[function _draw()
+  cls(1)
   spr(sprites.hero, 8, 8, 2, 2)
-  spr(sprites.tiles[1], 32, 8, 2, 2)
-end]])) .. [[
-<p>The hero image is 16 by 16 pixels, so draw it two sprite cells wide and high. The second entry selects two chest tiles from the sheet, starting at pixel (96, 112). The built cart defines a local <code>sprites</code> table; do not import it. Tiles are numbered across each row, starting at 1 in Lua. In TypeScript, use <code>sprites.tiles[0]</code> for the first tile when <code>tiles</code> is typed as an array.</p>
-<p>For source entries, set <code>cartridge = "base.p8"</code> to keep existing art, map and sound. A native <code>.p8</code> entry is its own base. The release output is never an implicit input. <code>phase8 build</code>, <code>phase8 run</code> and <code>phase8 dev</code> use the asset list. An explicit <code>phase8 run FILE</code> ignores the project file.</p>
-<p>Alpha below 128 maps to transparent index 0. Other pixels use the nearest nonzero palette color. Warnings count remapped pixels and partially transparent pixels. On the 128 by 128 sheet, phase8 skips occupied cells and protects the shared lower half when the base has map rows. To overwrite base cells, specify <code>at</code> and <code>replace = true</code>. Imports cannot overlap. See the <a href="https://github.com/h0rv/phase8/blob/main/docs/SPEC.md#png-sprites">PNG sprite reference</a> for placement details.</p>
+  spr(sprites.tiles[2], 32, 8, 2, 2)
+end]],'game.lua')) .. [[
+<p>The last two arguments to <code>spr()</code> are width and height in cells, so <code>2, 2</code> draws a 16 by 16 sprite. Omit them for an 8 by 8 sprite. In Lua, <code>sprites.tiles[1]</code> is the open chest and <code>sprites.tiles[2]</code> is the closed chest. Those are positions in a Lua list, not sprite sheet numbers.</p>
+<p>Run this from the game directory. Save either PNG to see the change:</p>]] .. shell('phase8 dev') .. [[
+<p>Use <code>phase8 build</code> to write <code>game.p8</code>. The <a href="https://github.com/h0rv/phase8/tree/main/examples/kenney-assets">playable treasure hunt</a> uses the same project file and adds movement and pickups.</p>
+<h3>Keep existing cartridge assets</h3>
+<p>Set <code>cartridge = "base.p8"</code> to keep the art, map and sound from a text cartridge. To replace an occupied sprite, set its <code>at</code> index and <code>replace = true</code>. See the <a href="https://github.com/h0rv/phase8/blob/main/docs/SPEC.md#png-sprites">PNG sprite reference</a> for palette conversion, packing rules and typed language examples.</p>
 <h2 id="config-reference">Full project configuration</h2>
 <p>Only <code>entry</code> is required. Paths are relative to this file.</p><div class="config-sample">]] .. figure('phase8.config.lua',source(raw('site/snippets/phase8.full.config.lua'),'phase8.config.lua')) .. [[</div>
 <h2>Build without a project file</h2>

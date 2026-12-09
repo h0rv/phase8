@@ -118,6 +118,8 @@ const packaging = docs.get('package.html');
 const config = read(new URL('../site/snippets/phase8.config.lua', import.meta.url));
 assert(packaging && tags(packaging.root, 'pre').some(pre => text(pre) === config), 'package.html: missing verbatim phase8.config.lua');
 assert(packaging.ids.has('config-reference'), 'package.html: missing configuration reference');
+const spriteConfig = read(new URL('../examples/kenney-assets/phase8.config.lua', import.meta.url));
+assert(tags(packaging.root, 'pre').some(pre => text(pre) === spriteConfig), 'package.html: use the playable sprite example manifest');
 const fullConfig = read(new URL('../site/snippets/phase8.full.config.lua', import.meta.url));
 assert(fullConfig.split('\n').every(line => line.length <= 32), 'keep full config lines short enough for a phone');
 assert(tags(packaging.root, 'pre').some(pre => text(pre) === fullConfig), 'package.html: missing copyable full config');
