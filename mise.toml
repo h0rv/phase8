@@ -162,9 +162,13 @@ cmp "$tmp" dist/phase8.lua || { echo 'Run mise run build to refresh dist/phase8.
 description = "Check formatting, lint, unit tests and the shipped compiler"
 depends = ["fmt-check", "lint", "test", "check-dist"]
 
+[tasks.editor-check]
+description = "Check sprite declarations with each language's tools"
+run = "mise exec lua-language-server@3.19.2 github:JohnnyMorganz/luau-lsp@1.70.1 -- bash tests/sprite-types.sh"
+
 [tasks.e2e]
 description = "Compile, lint, package and execute the frontend fixtures"
-run = "bash tests/e2e.sh && bash tests/to-lua.sh && bash tests/project.sh && bash tests/typescript-project.sh && bash tests/dev.sh && bash tests/assets.sh"
+run = "bash tests/e2e.sh && bash tests/to-lua.sh && bash tests/project.sh && bash tests/typescript-project.sh && bash tests/dev.sh && bash tests/assets.sh && bash tests/kenney-audio.sh"
 
 [tasks.fake08]
 description = "Replay a generated game and an upstream cart in FAKE-08"

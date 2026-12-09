@@ -10,11 +10,8 @@ find_project() {
   done
   [[ -f phase8.config.lua ]] || die 'phase8.config.lua is not a regular file'
 }
-read_project() {
-  local key value
-  # Validate in Lua, then transfer literal values as NUL-delimited records.
-  # Use a file rather than process substitution so a Lua error stops the build.
-  lua -E - "$PWD" > "$work/config" <<'LUA'
+validate_project() {
+  lua -E - "$PWD" "$mode" <<'LUA'
 local function fail(message)
   io.stderr:write('phase8-run: phase8.config.lua: ', message, '\n')
   os.exit(1)
@@ -43,6 +40,7 @@ for key, value in pairs(config) do
   else fail('unknown key: ' .. tostring(key)) end
 end
 if not config.entry then fail('entry is required') end
+if config.output and not config.output:match('%.p8$') then fail('output must end in .p8') end
 if config.output and config.output_dir then fail('output and output_dir are mutually exclusive') end
 local function absolute(path)
   return path:sub(1, 1) == '/' and path or arg[1] .. '/' .. path
@@ -50,7 +48,10 @@ end
 local function executable(name)
   return name:find('/', 1, true) and absolute(name) or name
 end
-local function emit(key, value) assert(io.write(key, '\0', tostring(value), '\0')) end
+local declarations = arg[2] == 'type-fields'
+local function emit(key, value)
+  if not declarations then assert(io.write(key, '\0', tostring(value), '\0')) end
+end
 emit('entry', absolute(config.entry))
 emit('output', absolute(config.output or (config.output_dir and config.output_dir .. '/game.p8') or 'game.p8'))
 emit('stats', config.stats or false)
@@ -153,8 +154,23 @@ for key, name in pairs(config.tools or {}) do
   check('tools.' .. key, name, 'string')
   emit('tool_' .. key, executable(name))
 end
+if declarations then
+  local ext = config.entry:match('%.([^./]+)$')
+  if config.entry:lower():match('%.pico%.lua$') or ext == 'p8' then ext = 'lua' end
+  local supported = {lua=true, tl=true, ts=true, luau=true, moon=true, yue=true, fnl=true}
+  if not supported[ext] then fail('unsupported entry: ' .. config.entry) end
+  assert(io.write(ext, '\n'))
+  for _, asset in ipairs(config.assets or {}) do
+    assert(io.write(asset.name, ' ', asset.tile and 'array' or 'number', '\n'))
+  end
+end
 assert(io.flush())
 LUA
+}
+read_project() {
+  local key value
+  # NUL-delimited paths remain literal. A validation error must stop the build.
+  validate_project > "$work/config"
   while IFS= read -r -d '' key && IFS= read -r -d '' value; do
     case $key in
       processor_arg)
@@ -172,7 +188,6 @@ LUA
   check_output
 }
 check_output() {
-  [[ $output == *.p8 ]] || die 'output must end in .p8'
   [[ ! $output -ef $entry && ! $output -ef phase8.config.lua ]] || die 'output would overwrite the entry or phase8.config.lua'
   [[ ! -e $output || -f $output ]] || die 'output is not a regular file'
   [[ -z $cartridge || ! $output -ef $cartridge ]] || die 'output would overwrite the base cartridge'
@@ -363,6 +378,12 @@ compiler_flags=() processor_args=()
 tool_tl=tl tool_fennel=fennel tool_moonc=moonc tool_yue=yue tool_darklua=darklua
 tool_tstl='' tool_shrinko8='' tool_player=''
 if [[ ${1:-} == --help ]]; then usage; exit 0; fi
+if [[ ${1:-} == --type-fields && $# == 1 ]]; then
+  mode=type-fields
+  find_project || die 'no phase8.config.lua in the current directory or its parents'
+  validate_project
+  exit
+fi
 if [[ ${1:-} == --project ]]; then
   [[ $# == 2 && ( $2 == build || $2 == run ) ]] || { usage >&2; exit 2; }
   mode=$2

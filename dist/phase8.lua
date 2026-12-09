@@ -2384,7 +2384,7 @@ package.preload["src.picorewrite"] = package.preload["src.picorewrite"] or funct
 end
 local _local_287_ = require("src.importer")
 local convert = _local_287_.convert
-local usage = "usage: phase8 <entry.lua> [-o <out.lua>] [--path <dir>] [--shims] [--lowercase] [--no-bundle]\n       phase8 <cart.p8|source.pico.lua> [-o <out.lua>]\n       phase8 --to-lua <source.lua> [-o <out.lua>]\n       phase8 build\n       phase8 run [entry]\n       phase8 dev [entry]"
+local usage = "usage: phase8 <entry.lua> [-o <out.lua>] [--path <dir>] [--shims] [--lowercase] [--no-bundle]\n       phase8 <cart.p8|source.pico.lua> [-o <out.lua>]\n       phase8 --to-lua <source.lua> [-o <out.lua>]\n       phase8 build\n       phase8 types\n       phase8 run [entry]\n       phase8 dev [entry]"
 local function die(msg)
   return error(("phase8:1:1: error: " .. msg), 0)
 end
@@ -2478,23 +2478,124 @@ local function main(args)
     end
   end
 end
-if ((1 == #arg) and ((arg[1] == "--help") or (arg[1] == "-h"))) then
-  return print(usage)
-elseif ((2 == #arg) and ((arg[2] == "--help") or (arg[2] == "-h")) and ((arg[1] == "run") or (arg[1] == "build") or (arg[1] == "dev"))) then
-  local _301_
-  if (arg[1] == "build") then
-    _301_ = ""
-  else
-    _301_ = " [entry]"
+local function render_sprite_types()
+  local input = assert(io.popen("phase8-run --type-fields", "r"))
+  local lang = input:read("l")
+  local fields
+  do
+    local tbl_26_ = {}
+    local i_27_ = 0
+    for line in input:lines() do
+      local val_28_
+      do
+        local name, shape = line:match("^([a-z][a-z0-9_]*) (%a+)$")
+        val_28_ = {name, (shape == "array")}
+      end
+      if (nil ~= val_28_) then
+        i_27_ = (i_27_ + 1)
+        tbl_26_[i_27_] = val_28_
+      else
+      end
+    end
+    fields = tbl_26_
   end
-  return print(("Usage: phase8 " .. arg[1] .. _301_))
-elseif ((arg[1] == "run") or (arg[1] == "build") or (arg[1] == "dev")) then
+  local ok, _, status = input:close()
+  if not ok then
+    os.exit((status or 1))
+  else
+  end
+  if (lang == "fnl") then
+    local _303_
+    if (#fields > 0) then
+      _303_ = " sprites"
+    else
+      _303_ = ""
+    end
+    return print(("{:extra-globals \"" .. "abs add all assert atan2 band bnot bor btn btnp bxor camera cartdata ceil chr circ circfill clip cls cocreate color coresume cos costatus count cstore cursor del deli dget dir dset extcmd fget fillp flip flr foreach fset getmetatable inext ipairs line load ls lshr map mapdraw max memcpy memset menuitem mget mid min mset music next ord oval ovalfill pack pairs pal palt peek peek2 peek4 pget poke poke2 poke4 print printh pset rawequal rawget rawlen rawset rect rectfill reload reset rnd rotl rotr rrect rrectfill run select serial setmetatable sfx sget sgn shl shr sin split spr sqrt srand sset sspr stat stop sub t time tline tonum tostr trace type unpack yield" .. _303_ .. "\"}"))
+  elseif (#fields > 0) then
+    local lua_3f = ((lang == "lua") or (lang == "moon") or (lang == "yue"))
+    if ((lang == "moon") or (lang == "yue")) then
+      io.stderr:write("LuaLS declarations for the generated Lua, not the source language.\n")
+    else
+    end
+    local function _306_()
+      if (lang == "ts") then
+        return "declare const sprites: {"
+      elseif (lang == "tl") then
+        return "local record Phase8Sprites"
+      elseif (lang == "luau") then
+        return "declare sprites: {"
+      else
+        local _0 = lang
+        return "---@meta\n\n---@class (exact) Phase8Sprites"
+      end
+    end
+    print(_306_())
+    for _0, _307_ in ipairs(fields) do
+      local name = _307_[1]
+      local tiled_3f = _307_[2]
+      local t
+      if not tiled_3f then
+        t = "number"
+      elseif ((lang == "tl") or (lang == "luau")) then
+        t = "{number}"
+      else
+        t = "number[]"
+      end
+      local function _314_()
+        if lua_3f then
+          return ("---@field " .. name .. " " .. t)
+        else
+          local _309_
+          if (lang == "ts") then
+            _309_ = ";"
+          elseif (lang == "luau") then
+            _309_ = ","
+          else
+            local _1 = lang
+            _309_ = ""
+          end
+          return ("  " .. name .. ": " .. t .. _309_)
+        end
+      end
+      print(_314_())
+    end
+    local function _315_()
+      if (lang == "tl") then
+        return "end\nglobal sprites: Phase8Sprites"
+      elseif (lang == "ts") then
+        return "};"
+      elseif (lang == "luau") then
+        return "}"
+      else
+        local _0 = lang
+        return "---@type Phase8Sprites\nsprites = nil"
+      end
+    end
+    return print(_315_())
+  else
+    return nil
+  end
+end
+if ((1 == #arg) and (arg[1] == "types")) then
+  return render_sprite_types()
+elseif ((1 == #arg) and ((arg[1] == "--help") or (arg[1] == "-h"))) then
+  return print(usage)
+elseif ((2 == #arg) and ((arg[2] == "--help") or (arg[2] == "-h")) and ((arg[1] == "run") or (arg[1] == "build") or (arg[1] == "dev") or (arg[1] == "types"))) then
+  local _317_
+  if ((arg[1] == "run") or (arg[1] == "dev")) then
+    _317_ = " [entry]"
+  else
+    _317_ = ""
+  end
+  return print(("Usage: phase8 " .. arg[1] .. _317_))
+elseif ((arg[1] == "run") or (arg[1] == "build") or (arg[1] == "dev") or (arg[1] == "types")) then
   local command
   if (arg[1] == "dev") then
-    local case_303_ = #arg
-    if (case_303_ == 1) then
+    local case_319_ = #arg
+    if (case_319_ == 1) then
       command = "exec phase8-dev"
-    elseif (case_303_ == 2) then
+    elseif (case_319_ == 2) then
       command = ("exec phase8-dev '" .. string.gsub(arg[2], "'", "'\\''") .. "'")
     else
       command = nil
@@ -2512,14 +2613,14 @@ elseif ((arg[1] == "run") or (arg[1] == "build") or (arg[1] == "dev")) then
   else
   end
   local ok, _, status = os.execute(command)
-  local function _307_(...)
+  local function _323_(...)
     if ok then
       return 0
     else
       return (status or 1)
     end
   end
-  return os.exit(_307_(...))
+  return os.exit(_323_(...))
 else
   local ok, err = pcall(main, arg)
   if not ok then

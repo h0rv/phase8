@@ -1,6 +1,30 @@
 # Treasure hunt
 
-Run `phase8 run` in this directory, or `phase8 dev` to reload when you save the code or a PNG. Use the arrow keys to walk onto all three chests. Press the PICO-8 O button to play again. You do not need to download any art to build the cart.
+To play, run this command in this directory:
+
+```sh
+phase8 run
+```
+
+To reload the game when you save the code, art or audio, use this command instead:
+
+```sh
+phase8 dev
+```
+
+Use the arrow keys to walk onto all three chests. Press the PICO-8 O button to play again. You do not need to download any art to build the cart.
+
+## Sound and music
+
+The first two chests play a short chime with `sfx(0)`. The last chest plays a one-second tune with `music(0)` instead. Both sounds are original to this example. Kenney supplied only the art.
+
+Open `audio.p8` in PICO-8 to edit the sounds. SFX slot 0 holds the chime. Music pattern 0 plays SFX slot 1 on one channel, then stops. Save `audio.p8`, then build the playable cart:
+
+```sh
+phase8 build
+```
+
+Do not edit `game.p8`, which is the build output.
 
 ## Art and license
 

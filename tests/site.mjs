@@ -86,6 +86,11 @@ function checkLink(file, ref) {
   }
 }
 for (const [file, { root }] of docs) {
+  for (const paragraph of tags(root, 'p')) {
+    for (const inline of tags(paragraph, 'code')) {
+      assert(!/^(phase8|npm|uv|luarocks|luau-lsp|fennel-ls)\s/.test(text(inline)), `${file}: put ${text(inline)} in a copyable command block`);
+    }
+  }
   let redirect = false;
   for (const { attrs, name } of elements(root)) {
     for (const key of ['href', 'src', 'poster']) if (key in attrs) checkLink(file, attrs[key]);
@@ -124,13 +129,17 @@ const fullConfig = read(new URL('../site/snippets/phase8.full.config.lua', impor
 assert(fullConfig.split('\n').every(line => line.length <= 32), 'keep full config lines short enough for a phone');
 assert(tags(packaging.root, 'pre').some(pre => text(pre) === fullConfig), 'package.html: missing copyable full config');
 const runner = read(new URL('../bin/phase8-run', import.meta.url));
+const manifestTypes = read(new URL('../bindings/lua/phase8.config.d.lua', import.meta.url));
 function configKeys(tableName) {
   const body = new RegExp(`local ${tableName} = \\{([^}]+)\\}`).exec(runner);
   assert(body, `cannot locate runner config schema: ${tableName}`);
   return [...body[1].matchAll(/(\w+)\s*=/g)].map(m => m[1]);
 }
 for (const [prefix, keys] of [['', configKeys('types')], ['tools.', configKeys('known')], ['processor.', ['command', 'preset', 'args']]]) {
-  for (const key of keys) assert(new RegExp(`\\b${key}\\s*=`).test(fullConfig), `package.html: missing config field ${prefix}${key}`);
+  for (const key of keys) {
+    assert(new RegExp(`\\b${key}\\s*=`).test(fullConfig), `package.html: missing config field ${prefix}${key}`);
+    assert(new RegExp(`^---@field ${key}\\?? `, 'm').test(manifestTypes), `LuaLS: missing config field ${prefix}${key}`);
+  }
 }
 const ball = docs.get('ball.html');
 assert(ball, 'missing ball.html');

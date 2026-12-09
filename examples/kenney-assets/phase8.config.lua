@@ -1,5 +1,6 @@
 return {
   entry = "game.lua",
+  cartridge = "audio.p8",
   assets = {
     {
       name = "tiles",

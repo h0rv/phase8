@@ -1,7 +1,7 @@
 (local {: compile} (require :src.bundler))
 (local {: convert} (require :src.importer))
 (local usage
-       "usage: phase8 <entry.lua> [-o <out.lua>] [--path <dir>] [--shims] [--lowercase] [--no-bundle]\n       phase8 <cart.p8|source.pico.lua> [-o <out.lua>]\n       phase8 --to-lua <source.lua> [-o <out.lua>]\n       phase8 build\n       phase8 run [entry]\n       phase8 dev [entry]")
+       "usage: phase8 <entry.lua> [-o <out.lua>] [--path <dir>] [--shims] [--lowercase] [--no-bundle]\n       phase8 <cart.p8|source.pico.lua> [-o <out.lua>]\n       phase8 --to-lua <source.lua> [-o <out.lua>]\n       phase8 build\n       phase8 types\n       phase8 run [entry]\n       phase8 dev [entry]")
 
 (fn die [msg] (error (.. "phase8:1:1: error: " msg) 0))
 (fn main [args]
@@ -50,13 +50,54 @@
               (closed close-err) (f:close)]
           (when (not (and ok closed)) (die (or write-err close-err)))))))
 
-(if (and (= 1 (length arg)) (or (= (. arg 1) "--help") (= (. arg 1) "-h")))
+;; Embed the console inventory so an installed rock needs no checkout at runtime.
+(macro console-globals []
+  (with-open [f (assert (io.open "bindings/api.txt"))]
+    (table.concat (icollect [line (f:lines)] (line:match "^[%a_][%w_]*$")) " ")))
+
+(fn render-sprite-types []
+  (local input (assert (io.popen "phase8-run --type-fields" :r)))
+  (local lang (input:read :l))
+  (local fields (icollect [line (input:lines)]
+                  (let [(name shape) (line:match "^([a-z][a-z0-9_]*) (%a+)$")]
+                    [name (= shape :array)])))
+  (local (ok _ status) (input:close))
+  (when (not ok) (os.exit (or status 1)))
+  (if (= lang :fnl)
+      (print (.. "{:extra-globals \"" (console-globals)
+                 (if (> (length fields) 0) " sprites" "") "\"}"))
+      (> (length fields) 0)
+      (let [lua? (or (= lang :lua) (= lang :moon) (= lang :yue))]
+        (when (or (= lang :moon) (= lang :yue))
+          (io.stderr:write "LuaLS declarations for the generated Lua, not the source language.\n"))
+        (print (case lang
+                 :ts "declare const sprites: {"
+                 :tl "local record Phase8Sprites"
+                 :luau "declare sprites: {"
+                 _ "---@meta\n\n---@class (exact) Phase8Sprites"))
+        (each [_ [name tiled?] (ipairs fields)]
+          (local t (if (not tiled?) "number"
+                       (or (= lang :tl) (= lang :luau)) "{number}"
+                       "number[]"))
+          (print (if lua? (.. "---@field " name " " t)
+                     (.. "  " name ": " t (case lang :ts ";" :luau "," _ "")))))
+        (print (case lang
+                 :tl "end\nglobal sprites: Phase8Sprites"
+                 :ts "};"
+                 :luau "}"
+                 _ "---@type Phase8Sprites\nsprites = nil")))))
+
+(if (and (= 1 (length arg)) (= (. arg 1) :types))
+    (render-sprite-types)
+    (and (= 1 (length arg)) (or (= (. arg 1) "--help") (= (. arg 1) "-h")))
     (print usage)
     (and (= 2 (length arg)) (or (= (. arg 2) :--help) (= (. arg 2) :-h))
-         (or (= (. arg 1) :run) (= (. arg 1) :build) (= (. arg 1) :dev)))
+         (or (= (. arg 1) :run) (= (. arg 1) :build) (= (. arg 1) :dev)
+             (= (. arg 1) :types)))
     (print (.. "Usage: phase8 " (. arg 1)
-               (if (= (. arg 1) :build) "" " [entry]")))
-    (or (= (. arg 1) :run) (= (. arg 1) :build) (= (. arg 1) :dev))
+               (if (or (= (. arg 1) :run) (= (. arg 1) :dev)) " [entry]" "")))
+    (or (= (. arg 1) :run) (= (. arg 1) :build) (= (. arg 1) :dev)
+        (= (. arg 1) :types))
     (let [command (if (= (. arg 1) :dev)
                       (case (length arg)
                         1 "exec phase8-dev"

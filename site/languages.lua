@@ -32,7 +32,7 @@ return function(page, read, code, source, shell, json, escape, out, choices, fig
     .. header('lua','pico8.lua') .. file('.luarc.json','{\n  "workspace.library": ["./types"],\n  "runtime.version": "Lua 5.2",\n  "runtime.builtin": {"basic": "disable"}\n}',json,'luarc.json')
   setup.teal = [[<p>Install <a href="https://luarocks.org/modules/hisham/tl">Teal</a> so that <code>tl</code> is on your PATH. Save both files beside <code>main.tl</code> so Teal can load the console declarations without importing them into the game.</p>]]
     .. header('teal','pico8.d.tl') .. file('tlconfig.lua',read('examples/teal/tlconfig.lua'),source)
-  notes.teal = [[<h2>Optional type check</h2><p>phase8 uses <code>tl gen</code>, which can write Lua even when the code has type errors. To check for errors before building, run:</p>]]
+  notes.teal = [[<h2>Optional type check</h2><p>Teal can emit Lua even when it finds type errors. To check the game before building:</p>]]
     .. shell('tl check main.tl && phase8 build')
     .. '<p>Teal already defines <code>print</code> and <code>load</code>. To use their console signatures, bind them locally:</p>'
     .. source('local draw_text = print as Pico8Print\nlocal load_cart = load as Pico8Load')
@@ -40,7 +40,7 @@ return function(page, read, code, source, shell, json, escape, out, choices, fig
   notes.fennel = [[<h2>Optional editor setup</h2><p>Put <code>flsproject.fnl</code> beside your entry file so <a href="https://git.sr.ht/~xerool/fennel-ls">fennel-ls</a> recognizes the console globals.</p>]]
     .. file('flsproject.fnl','{:extra-globals "' .. table.concat(globals,' ') .. '"}',source)
     .. shell('fennel-ls --lint main.fnl')
-  setup.moonscript = [[<p>Install <code>moonc</code> from the <a href="https://luarocks.org/modules/leafo/moonscript">MoonScript LuaRock</a>. Define callbacks with <code>_draw = -&gt;</code>. Declare shared state outside the callbacks with <code>local x, dx</code>.</p>]]
+  setup.moonscript = [[<p>Install <code>moonc</code> from the <a href="https://luarocks.org/modules/leafo/moonscript">MoonScript LuaRock</a>. Define callbacks with <code>_draw = -&gt;</code>. Declare shared state outside the callbacks.</p>]]
   setup.yuescript = [[<p>Put the <a href="https://github.com/IppClub/YueScript/releases">YueScript compiler</a> on your PATH. Define callbacks with <code>_draw = -&gt;</code>. phase8 invokes <code>yue</code> with Lua 5.1 as the target.</p>]]
   setup.typescript = [[<p>Install <a href="https://nodejs.org/en/download">Node.js with npm</a>. Save the four files below beside <code>main.ts</code>. Install dependencies in this directory, not globally. The lockfile selects TypeScript 6.0.2 and TypeScriptToLua 1.37.5.</p>]]
     .. config('typescript','package.json') .. config('typescript','package-lock.json')
@@ -53,6 +53,24 @@ return function(page, read, code, source, shell, json, escape, out, choices, fig
     .. config('luau','darklua.json')
   notes.luau = [[<h2>Optional type check</h2><p>Install <a href="https://github.com/JohnnyMorganz/luau-lsp/releases">luau-lsp</a> and save the definitions beside your source. Use the standard platform, not the Roblox platform. The runner does not perform this check.</p>]]
     .. header('luau','pico8.d.luau') .. shell('luau-lsp analyze --platform=standard --definitions=@pico8=pico8.d.luau main.luau')
+  local lua_types = 'mkdir -p types\nphase8 types > types/sprites.lua'
+  local compiled_lua = '<p>If your tools read declarations for the compiled Lua, use:</p>' .. shell(lua_types)
+    .. '<p>These declarations do not provide completion in the source language.</p>'
+  local sprite_types = {
+    lua = '<p>Save the sprite declarations in the Lua Language Server library configured above:</p>' .. shell(lua_types),
+    teal = '<p>Keep the original console declarations and combine them with the sprite declarations:</p>'
+      .. shell('{ cat pico8.d.tl; phase8 types; } > game.d.tl')
+      .. '<p>In <code>tlconfig.lua</code>, set <code>global_env_def = "game"</code>.</p>',
+    typescript = shell('phase8 types > sprites.d.ts')
+      .. '<p>Add <code>sprites.d.ts</code> to the <code>files</code> list in <code>tsconfig.json</code>, alongside <code>pico8.d.ts</code> and <code>main.ts</code>.</p>',
+    luau = shell('phase8 types > sprites.d.luau')
+      .. '<p>In your editor, select the standard platform and list both definition files under <code>luau-lsp.types.definitionFiles</code>. To check the same files from the terminal:</p>'
+      .. shell('luau-lsp analyze --platform=standard --definitions=@pico8=pico8.d.luau --definitions=@sprites=sprites.d.luau main.luau'),
+    fennel = shell('phase8 types')
+      .. '<p>Merge <code>sprites</code> from the output into the existing <code>:extra-globals</code> string in <code>flsproject.fnl</code>. This lets fennel-ls recognize the global but does not provide field completion.</p>',
+    moonscript = compiled_lua,
+    yuescript = compiled_lua,
+  }
   for _,g in ipairs(choices) do
     local id,name = g[1],g[2]
     local body = setup[id]
@@ -61,11 +79,14 @@ return function(page, read, code, source, shell, json, escape, out, choices, fig
       body = '<h2>One-time setup</h2><p>Install <a href="index.html">phase8</a>. To play the cartridge, also install a <a href="tools.html#player">player</a>.</p>' .. body
         .. '<p>Save this project file beside <code>' .. entry .. '</code>.</p>'
         .. figure('phase8.config.lua',source(read('examples/' .. id .. '/phase8.config.lua'),'phase8.config.lua'))
-        .. '<p>In the entry file, define the callbacks you need at the top level. Use <code>_init</code> for startup, <code>_update</code> or <code>_update60</code> for updates, and <code>_draw</code> for drawing. phase8 makes local functions with those names available to the console. A local function in an imported module is not an entry callback.</p>'
-        .. '<h2>Run, build or reload on save</h2><p>From the project directory, build <code>game.p8</code> and open it in your player:</p>' .. shell('phase8 run')
-        .. '<p>To write the same <code>game.p8</code> in the project directory without opening a player, run:</p>' .. shell('phase8 build')
+        .. '<p>Define callbacks such as <code>_draw</code> at the top level of the entry file. Helpers in imported modules stay private.</p>'
+        .. '<h2>Run your game</h2><p>Build and play:</p>' .. shell('phase8 run')
+        .. '<p>Write <code>game.p8</code> without opening a player:</p>' .. shell('phase8 build')
         .. '<p>To rebuild and play each time you save, run:</p>' .. shell('phase8 dev')
         .. (notes[id] or '')
+        .. '<h2>Sprite names in your editor</h2><p>If you <a href="package.html#sprites">import PNGs</a>, generate definitions from your manifest:</p>'
+        .. sprite_types[id]
+        .. '<p>Generate them again when you add or rename sprites or change their tile shape. Do not require them in the game.</p>'
       if id ~= 'lua' and id ~= 'typescript' then
         body = body .. '<p>The runner compiles only the entry file; compile other ' .. name .. ' imports to <a href="modules.html">Lua modules</a> first.</p>'
       end

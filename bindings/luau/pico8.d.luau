@@ -34,7 +34,7 @@ declare tline: ((fractionBits: number) -> ()) & ((x0: number, y0: number, x1: nu
 
 declare btn: (() -> number) & ((button: number, player: number?) -> boolean)
 declare btnp: (() -> number) & ((button: number, player: number?) -> boolean)
-declare function sfx(effect: number, channel: number?, offset: number?, length: number?): ()
+declare function sfx(effect: number, channel: number?, offset: number?, length: number?): number?
 declare function music(pattern: number, fade: number?, channels: number?): ()
 
 declare function add<T>(list: {T}, item: T, index: number?): T

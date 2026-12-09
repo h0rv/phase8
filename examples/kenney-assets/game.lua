@@ -1,3 +1,5 @@
+local chest_sfx = 0
+local win_pattern = 0
 local x, y, found, chests
 
 local function _init()
@@ -7,7 +9,10 @@ end
 
 local function _update()
   if found == #chests then
-    if btnp(4) then _init() end
+    if btnp(4) then
+      music(-1)
+      _init()
+    end
     return
   end
 
@@ -21,6 +26,11 @@ local function _update()
     if not chest.open and x == chest.x and y == chest.y then
       chest.open = true
       found = found + 1
+      if found == #chests then
+        music(win_pattern)
+      else
+        sfx(chest_sfx)
+      end
     end
   end
 end

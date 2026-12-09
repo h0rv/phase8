@@ -1,8 +1,9 @@
 # End to end checks
 
-Run these commands from the repository root after `mise install`:
+From the repository root:
 
 ```sh
+mise install
 mise run build
 mise run e2e
 mise run fake08
@@ -19,11 +20,31 @@ For every cart, shrinko8 must report no lint errors and fewer than 4,096 tokens.
 
 ## Project builds
 
-Run `mise exec -- bash tests/project.sh` to test the installed commands in a temporary game directory. The tests build from a subdirectory, compare project compiler settings with explicit compiler flags, and check that a failed build leaves the previous cartridge intact.
+Check project discovery, compiler settings and preservation of the last good cartridge:
+
+```sh
+mise exec -- bash tests/project.sh
+```
+
+Check sprite and audio calls in all seven source languages, plus sprite declarations in each supported checker:
+
+```sh
+mise run editor-check
+```
 
 ## Development reload
 
-`mise exec -- bash tests/dev.sh` watches temporary projects with a test player. It checks rebuilds, dependencies, asset changes, failed builds, restart behavior and cleanup. With licensed PICO-8 installed, run `bash tests/dev-runtime.sh` to verify three cart generations in one headless player process using a private home and cart root. Set `PICO8` to the executable if it is not installed in `/Applications/PICO-8.app`.
+Test file changes and failed builds using a recording player:
+
+```sh
+mise exec -- bash tests/dev.sh
+```
+
+Test three cart generations in one licensed PICO-8 process. Set `PICO8` to the executable if it is not installed in `/Applications/PICO-8.app`:
+
+```sh
+bash tests/dev-runtime.sh
+```
 
 ## Runtime verification
 
@@ -33,4 +54,14 @@ The [FAKE-08 replay](fake08.md) tests a packaged cart with console input and ren
 
 ## Inspect a failing fixture
 
-Run `KEEP_WORK=1 mise run e2e` to retain the temporary directory and print its path. To prepare just the frontend inputs, run `KEEP_WORK=1 mise exec -- bash tests/e2e.sh --fixtures-only`. To test a different tool build, set `TL`, `FENNEL`, `MOONC` or `LUA` to its absolute path.
+Keep the temporary directory and print its path:
+
+```sh
+KEEP_WORK=1 mise run e2e
+```
+
+To prepare only the frontend inputs:
+
+```sh
+KEEP_WORK=1 mise exec -- bash tests/e2e.sh --fixtures-only
+```

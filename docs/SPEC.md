@@ -66,7 +66,13 @@ Automatic placement skips drawn cells, flagged sprites and sprites referenced by
 
 Pixels with alpha below 128 become transparent (palette index 0). All other pixels use the nearest RGB color among the standard palette indices 1 to 15. Distance is the sum of squared RGB differences, with the lowest index winning ties. Even opaque black maps to a nonzero index. A warning gives the number of off-palette pixels remapped and partially transparent pixels thresholded for each affected PNG.
 
-For a typed frontend, declare the shape without emitting another table. For example, in a TypeScript `.d.ts` file use `declare const sprites: { hero: number; tiles: number[] };`. In Fennel, use `sprites.hero` directly.
+To print editor declarations for the configured entry language, run this from the project:
+
+```sh
+phase8 types
+```
+
+A single sprite is a number. A tiled sheet is a list of numbers. The command reads names and shapes from the manifest without decoding PNGs or writing a cartridge. Save its output as described in the [language guides](https://horv.co/phase8/languages.html). Fennel's editor can recognize the `sprites` global but does not check its fields. The declarations do not belong in the runtime bundle.
 
 PNG import needs Python 3.11 or later with Pillow, or uv. Code-only builds have no image tool dependency. See the [working Kenney example](../examples/kenney-assets) and its [CC0 art license](../examples/kenney-assets/License.txt).
 

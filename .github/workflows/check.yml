@@ -20,6 +20,7 @@ jobs:
           "$RUNNER_TEMP/rocks/bin/phase8" tests/fixtures/game/main.lua -o "$RUNNER_TEMP/beacon.lua"
       - run: mise run check
       - run: mise run e2e
+      - run: mise run editor-check
       - name: Verify the Lua 5.5 host
         run: |
           mise exec lua@5.5.1 -- fennel tests/run.fnl
