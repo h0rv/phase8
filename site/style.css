@@ -29,8 +29,6 @@ nav a { display: inline-block; color: #c5c1ce; text-decoration: none; }
 nav a:hover { text-decoration: underline; }
 nav [aria-current="page"] { color: #f5cf89; font-weight: 650; }
 .mobile-nav { display: none; }
-.choices { display: flex; flex-wrap: wrap; gap: .4rem 1rem; padding-top: .7rem; }
-.choices [aria-current] { color: #f5cf89; text-decoration: underline; }
 .language { display: flow-root; scroll-margin-top: 5rem; }
 .language h2 { margin-top: 1.25rem; }
 .sequence { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .7rem 2rem; margin-top: 3rem; }

@@ -288,10 +288,9 @@ function checkCounts(id, label) {
   assert.equal(pair[1], /^count:input:tokens:(\d+):/m.exec(counts)?.[1], `${id}: wrong unminified token count`);
   assert.equal(pair[2], /^count:None:tokens:(\d+):/m.exec(counts)?.[1], `${id}: wrong minified token count`);
 }
-const chooser = single(tags(ball.root, 'nav').filter(el => el.attrs.class?.split(/\s+/).includes('choices')), 'ball.html language selector');
-const choices = tags(chooser, 'a');
+const ballMain = single(tags(ball.root, 'main'), 'ball.html content');
+assert.deepEqual(ballMain.children.filter(el => el.name === 'section').map(el => el.attrs.id), ['pico8', ...languages], 'ball.html: show all examples in reading order');
 for (const id of ['pico8', ...languages]) {
-  single(choices.filter(el => el.attrs.href === `#${id}`), `ball.html selector link to ${id}`);
   const panel = ball.ids.get(id);
   assert(panel, `ball.html: missing ${id} panel`);
   if (id === 'pico8') {

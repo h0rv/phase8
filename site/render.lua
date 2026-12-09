@@ -164,7 +164,7 @@ local function page(id,title,body)
     '<title>',title,' · phase8</title><meta name="description" content="',desc,'"><link rel="canonical" href="',url,'">',
     '<meta property="og:type" content="website"><meta property="og:title" content="',attribute(title),' · phase8"><meta property="og:description" content="',desc,'"><meta property="og:url" content="',url,'"><meta property="og:image" content="',base,'phase8-lockup.png"><meta property="og:image:alt" content="phase8">',
     '<link rel="icon" href="lua_pico_8.png"><link rel="stylesheet" href="style.css"><script defer src="copy.js"></script>',
-    id=='ball' and '<script defer src="ball.js"></script>' or '', '</head><body><a class="skip" href="#content">Skip to content</a>',
+    '</head><body><a class="skip" href="#content">Skip to content</a>',
     '<header><a href="index.html"><img src="phase8-lockup.png" width="264" height="90" alt="phase8"></a><a href="',repo,'">GitHub repository</a></header>',
     '<div class="layout"><aside>',navigation,'</aside><details class="mobile-nav"><summary>Documentation menu</summary>',navigation,'</details>',
     '<main id="content"><h1>',title,'</h1>',body,sequence(id),'</main></div></body></html>\n'}))
@@ -197,13 +197,12 @@ for _,route in ipairs(redirects) do
   local script = ('const ids=%q.split(" "), h=location.hash.slice(1), sub=%q+h; location.replace(%q+(h && ids.includes(sub) ? sub : ids.includes(h) ? h : %q));'):format(table.concat(page_ids[dest],' '),prefix,dest .. '.html#',anchor)
   write(old .. '.html','<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Guide moved</title><link rel="canonical" href="' .. base .. fallback .. '"><script>' .. script .. '</script><meta http-equiv="refresh" content="0;url=' .. fallback .. '"></head><body><a href="' .. fallback .. '">Go to the guide</a></body></html>\n')
 end
-local tabs, panels = {}, {}
+local examples = {}
 for _,g in ipairs(choices) do
   local id,name,file,website = table.unpack(g)
   local url = 'ball.html#' .. id
   local redirect_title = 'Bouncing ball in ' .. name
   write(id .. '.html','<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' .. redirect_title .. ' · phase8</title><meta name="description" content="' .. descriptions.ball .. '"><link rel="canonical" href="' .. base .. 'ball.html"><meta property="og:title" content="' .. redirect_title .. '"><meta property="og:description" content="' .. descriptions.ball .. '"><meta property="og:url" content="' .. base .. url .. '"><meta property="og:type" content="website"><meta property="og:image" content="' .. base .. 'phase8-lockup.png"><meta property="og:image:alt" content="phase8"><meta http-equiv="refresh" content="0;url=' .. url .. '"></head><body><a href="' .. url .. '">' .. redirect_title .. '</a></body></html>\n')
-  tabs[#tabs+1] = '<a href="#' .. id .. '">' .. name .. '</a>'
   local text = raw('examples/' .. id .. '/' .. file)
   local prefix = previews .. '/' .. id
   local before = assert(read(prefix .. '.tokens'):match('^%d+$'))
@@ -217,6 +216,6 @@ for _,g in ipairs(choices) do
 
     content = content .. fold('game.pico.lua (' .. count .. ')',source(raw(previews .. '/' .. id .. '.lua')))
   end
-  panels[#panels+1] = '<section class="language" id="' .. id .. '"><h2><a href="' .. website .. '">' .. name .. '</a></h2>' .. content .. '</section>'
+  examples[#examples+1] = '<section class="language" id="' .. id .. '"><h2><a href="' .. website .. '">' .. name .. '</a></h2>' .. content .. '</section>'
 end
-page('ball','Bouncing ball', [[<p>The ball moves two pixels per update and reverses direction 56 pixels from the center. phase8 translates <code>math.abs</code>, which measures that distance, to <code>abs</code>.</p><p>With your <a href="package.html#player">player</a> and <a href="languages.html">language tools</a> installed, run the command under the source. Each section shows the token count before and after shrinko8 safe minification. Expand <code>game.pico.lua</code> to see the unminified compiler output.</p><nav class="choices" aria-label="Choose a language">]] .. table.concat(tabs,' ') .. '</nav><div class="languages">' .. table.concat(panels) .. '</div>')
+page('ball','Bouncing ball', [[<p>Compare the same game in eight languages, starting with native PICO-8 Lua. The ball moves two pixels per update and bounces at either edge.</p><p>Each example includes its token count before and after minification. For setup, see <a href="languages.html">Language setup</a> and <a href="package.html#player">Choose a player</a>.</p>]] .. table.concat(examples))
