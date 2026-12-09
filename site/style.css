@@ -16,13 +16,13 @@ h2 { font-size: 1.5rem; margin: 2.8rem 0 .8rem; }
 p { margin: .75rem 0; color: #d0cdd7; }
 .lead { font-size: 1.15rem; }
 code { font-family: ui-monospace, Consolas, monospace; }
-.layout { display: grid; grid-template-columns: 11rem minmax(0, 42rem); gap: clamp(1.5rem, 6vw, 5rem); }
+.layout { display: grid; grid-template-columns: minmax(11rem, 15rem) minmax(0, 42rem); gap: clamp(1.5rem, 6vw, 5rem); }
 main { min-width: 0; }
 aside { align-self: start; position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow: auto; }
 nav p { color: var(--muted, #bbb7c5); font-weight: 600; font-size: .88rem; margin: 1.6rem 0 .35rem; }
 nav ul { list-style: none; margin: 0; padding: 0; }
 nav li { margin: .12rem 0; }
-nav ul ul { margin: .15rem 0 .5rem .3rem; padding-left: .75rem; border-left: 1px solid #494651; font-size: .92em; }
+nav ul ul { margin: .15rem 0 .5rem .3rem; padding-left: .75rem; border-left: 1px solid #494651; font-size: .92rem; }
 nav a { display: inline-block; color: #c5c1ce; text-decoration: none; }
 nav a:hover { text-decoration: underline; }
 nav [aria-current="page"] { color: #f5cf89; font-weight: 650; }

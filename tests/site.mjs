@@ -92,11 +92,14 @@ for (const [file, { root }] of docs) {
     }
   }
   for (const menu of tags(root, 'nav').filter(n => n.attrs['aria-label'] === 'Documentation')) {
-    const subtree = single(tags(menu, 'ul').filter(ul => tags(ul, 'a').some(a => a.attrs.href === 'guide-fennel.html') && !tags(ul, 'ul').length), `${file}: language subtree`);
-    assert.equal(tags(subtree, 'a').filter(a => a.attrs.href.startsWith('guide-')).length, 8);
+    const branch = href => single(tags(menu, 'li').filter(li => li.children.some(a => a.name === 'a' && a.attrs.href === href)), `${file}: ${href} branch`);
+    assert.equal(tags(branch('languages.html'), 'a').filter(a => a.attrs.href.startsWith('guide-')).length, 8);
+    for (const child of ['tools','modules','assets']) assert(tags(branch('package.html'), 'a').some(a => a.attrs.href === `${child}.html`));
     const current = single(tags(menu, 'a').filter(a => a.attrs['aria-current'] === 'page'), `${file}: current page`);
     assert.equal(current.attrs.href, file);
-    if (file === 'package.html') assert(tags(menu, 'a').some(a => a.attrs.href === '#audio'));
+    for (const heading of [...tags(root,'h2'), ...tags(root,'h3')].filter(h => h.attrs.id)) {
+      assert(tags(branch(file), 'a').some(a => a.attrs.href === `#${heading.attrs.id}`), `${file}: missing ${heading.attrs.id} in page outline`);
+    }
   }
   let redirect = false;
   for (const { attrs, name } of elements(root)) {
@@ -131,7 +134,11 @@ const config = read(new URL('../site/snippets/phase8.config.lua', import.meta.ur
 assert(packaging && tags(packaging.root, 'pre').some(pre => text(pre) === config), 'package.html: missing verbatim phase8.config.lua');
 assert(packaging.ids.has('config-reference'), 'package.html: missing configuration reference');
 const spriteConfig = read(new URL('../examples/kenney-assets/phase8.config.lua', import.meta.url));
-assert(tags(packaging.root, 'pre').some(pre => text(pre) === spriteConfig), 'package.html: use the playable sprite example manifest');
+const assets = docs.get('assets.html');
+assert(assets && tags(assets.root, 'pre').some(pre => text(pre) === spriteConfig), 'assets.html: use the playable sprite example manifest');
+for (const id of ['sprites','audio','sprite-types']) {
+  assert(assets.ids.has(id) && packaging.ids.has(id), `keep existing asset links for #${id}`);
+}
 const fullConfig = read(new URL('../site/snippets/phase8.full.config.lua', import.meta.url));
 assert(fullConfig.split('\n').every(line => line.length <= 32), 'keep full config lines short enough for a phone');
 assert(tags(packaging.root, 'pre').some(pre => text(pre) === fullConfig), 'package.html: missing copyable full config');

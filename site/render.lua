@@ -1,7 +1,6 @@
 local out, previews = assert(arg[1]), assert(arg[2])
 local base = 'https://horv.co/phase8/'
 local repo = 'https://github.com/h0rv/phase8'
-local topics = {{'index','Get started'},{'tools','Run a game'},{'languages','Language setup'},{'modules','Import modules'},{'package','Package a cartridge'},{'compatibility','Runtime limits'},{'ball','Bouncing ball'}}
 local choices = {
   {'pico8','PICO-8 Lua','ball.p8','https://www.lexaloffle.com/pico-8.php'},
   {'lua','Lua','main.lua','https://www.lua.org/'},
@@ -12,7 +11,19 @@ local choices = {
   {'typescript','TypeScript','main.ts','https://www.typescriptlang.org/'},
   {'luau','Luau','main.luau','https://luau.org/'},
 }
+local language_pages = {}
+for _,g in ipairs(choices) do language_pages[#language_pages+1] = {'guide-' .. g[1],g[2]} end
+local topics = {
+  {'index','Get started'},
+  {'languages','Language setup',language_pages},
+  {'package','Build a project',{
+    {'tools','Run and reload'}, {'modules','Import modules'}, {'assets','Sprites and sound'},
+  }},
+  {'ball','Bouncing ball'},
+  {'compatibility','Runtime limits'},
+}
 local descriptions = {
+  assets='Import PNG sprites, play cartridge audio and use sprite names in your editor.',
   index='phase8 is a Lua toolchain for PICO-8.',
   tools='Build and play a temporary cartridge with PICO-8, FAKE-08 or a custom player.',
   languages='Compiler commands, project settings and console API declarations for PICO-8 games.',
@@ -87,36 +98,52 @@ local function figure(name,content) return '<figure><figcaption>' .. name .. '</
 local function fold(name, content)
   return '<details class="file-fold"><summary><code>' .. name .. '</code><span class="show-code">Show code</span><span class="hide-code">Hide code</span></summary>' .. content .. '</details>'
 end
-local function nav(current, body)
-  local function link(id, title)
-    return ('<a href="%s.html"%s>%s</a>'):format(id, id==current and ' aria-current="page"' or '', title)
-  end
-  local links = {}
-  for _,topic in ipairs(topics) do
-    local id, title = topic[1], topic[2]
-    local children = {}
-    if id == 'languages' then
-      for _,lang in ipairs(choices) do
-        children[#children+1] = '<li>' .. link('guide-' .. lang[1],lang[2]) .. '</li>'
-      end
+-- The page tree and heading outline share the same {target, label, children} shape.
+local function outline(body)
+  local sections, used, parent = {}, {}, nil
+  for id in body:gmatch(' id="([^"]+)"') do used[id] = true end
+  body = body:gsub('<h([23])([^>]*)>([^<]+)</h%1>', function(level,attrs,title)
+    local id = attrs:match(' id="([^"]+)"')
+    if not id then
+      local stem = title:lower():gsub('[^a-z0-9]+','-'):gsub('%-$','')
+      id = stem
+      local n = 1
+      while used[id] do n = n+1; id = stem .. '-' .. n end
+      used[id] = true
+      attrs = attrs .. ' id="' .. id .. '"'
     end
-    if id == current and id ~= 'ball' then
-      for anchor, heading in body:gmatch('<h[23] id="([%w%-]+)">([^<]+)</h[23]>') do
-        children[#children+1] = ('<li><a href="#%s">%s</a></li>'):format(anchor,heading)
-      end
+    local node = {'#' .. id,title,{}}
+    local items = level == '3' and parent or sections
+    items[#items+1] = node
+    if level == '2' then parent = node[3] end
+    return '<h' .. level .. attrs .. '>' .. title .. '</h' .. level .. '>'
+  end)
+  return body, sections
+end
+local function nav(current, sections)
+  local function list(nodes)
+    if not nodes or #nodes == 0 then return '' end
+    local links = {}
+    for _,node in ipairs(nodes) do
+      local id,title,children = table.unpack(node)
+      local href = id:sub(1,1) == '#' and id or id .. '.html'
+      links[#links+1] = ('<li><a href="%s"%s>%s</a>%s%s</li>'):format(href,
+        current == id and ' aria-current="page"' or '', title,
+        current == id and list(sections) or '', list(children))
     end
-    local subtree = #children > 0 and '<ul>' .. table.concat(children) .. '</ul>' or ''
-    links[#links+1] = '<li>' .. link(id,title) .. subtree .. '</li>'
+    return '<ul>' .. table.concat(links) .. '</ul>'
   end
-  return '<nav aria-label="Documentation"><ul>' .. table.concat(links) .. '</ul></nav>'
+  return '<nav aria-label="Documentation">' .. list(topics) .. '</nav>'
 end
 local function sequence(id)
   local links = {}
-  local order = topics
-  if id:match('^guide%-') then
-    order = {{'languages','Language setup'}}
-    for _,g in ipairs(choices) do order[#order+1] = {'guide-' .. g[1],g[2] .. ' setup'} end
-    order[#order+1] = {'ball','Bouncing ball'}
+  local order = {}
+  for _,topic in ipairs(topics) do
+    order[#order+1] = topic
+    -- Language guides are alternatives, not eight consecutive setup steps.
+    for _,child in ipairs(topic[3] or {}) do
+      if topic[1] ~= 'languages' or id == child[1] then order[#order+1] = child end
+    end
   end
   for i,topic in ipairs(order) do
     if topic[1]==id then
@@ -134,7 +161,9 @@ end
 local function page(id,title,body)
   local desc = attribute(assert(descriptions[id],id))
   local url = base .. id .. '.html'
-  local navigation = nav(id,body)
+  local sections
+  body, sections = outline(body)
+  local navigation = nav(id,sections)
   write(id .. '.html', table.concat({'<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">',
     '<title>',title,' · phase8</title><meta name="description" content="',desc,'"><link rel="canonical" href="',url,'">',
     '<meta property="og:type" content="website"><meta property="og:title" content="',attribute(title),' · phase8"><meta property="og:description" content="',desc,'"><meta property="og:url" content="',url,'"><meta property="og:image" content="',base,'phase8-lockup.png"><meta property="og:image:alt" content="phase8">',

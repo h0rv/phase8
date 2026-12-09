@@ -54,7 +54,7 @@ The [Tiny Dungeon example](examples/kenney-assets) imports Kenney's CC0 PNGs and
 spr(sprites.hero, 8, 8, 2, 2)
 ```
 
-The [asset guide](https://horv.co/phase8/package.html#sprites) includes the files. The [editor guide](https://horv.co/phase8/package.html#sprite-types) explains sprite name completion for each language.
+The [sprites and sound guide](https://horv.co/phase8/assets.html) includes the files and [optional editor setup](https://horv.co/phase8/assets.html#sprite-types).
 
 ## Convert Lua or an existing cartridge
 
