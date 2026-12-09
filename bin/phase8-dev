@@ -4,7 +4,29 @@ set -eu
 export LC_ALL=C
 unset CDPATH
 usage() { printf 'Usage: phase8 dev [entry]\n'; }
-die() { printf 'phase8 dev: %s\n' "$*" >&2; exit 1; }
+live=0 status_visible=0 green='' red='' dim='' reset=''
+if [[ -t 2 && ${TERM:-dumb} != dumb ]]; then
+  live=1
+  if [[ -z ${NO_COLOR+x} ]]; then green=$'\033[32m'; red=$'\033[31m'; dim=$'\033[2m'; reset=$'\033[0m'; fi
+fi
+clear_status() {
+  if (( status_visible )); then printf '\r\033[2K' >&2; status_visible=0; fi
+}
+die() { clear_status; printf '%sError%s  %s\n' "$red" "$reset" "$*" >&2; exit 1; }
+built_status() {
+  local name=${watched_entry#"$root/"} tokens size cols
+  IFS= read -r tokens < "$stage/tokens" && [[ $tokens =~ ^[0-9]+$ ]] || die 'missing token count'
+  if (( ! live )); then printf 'Built %s  %s/8192 tokens\n' "$name" "$tokens" >&2; return; fi
+  # Keep the live summary on one physical line, even for deeply nested entries.
+  size=$(stty size <&2 2>/dev/null) || size='0 80'; cols=${size##* }
+  [[ $cols =~ ^[1-9][0-9]*$ ]] || cols=80
+  if [[ $name == *[[:cntrl:]]* ]]; then printf -v name '%q' "$name"; fi
+  if (( ${#name} + ${#tokens} + 21 >= cols )); then name=${name##*/}; fi
+  if (( ${#name} + ${#tokens} + 21 >= cols )); then name=''; fi
+  if (( cols < 24 )); then printf '%s%s%s' "$green" "${tokens:0:cols-1}" "$reset" >&2
+  else printf '%sBuilt%s%s  %s%s/8192 tokens%s' "$green" "$reset" "${name:+ $name}" "$dim" "$tokens" "$reset" >&2; fi
+  status_visible=1
+}
 if [[ $# == 1 && ( $1 == --help || $1 == -h ) ]]; then usage; exit 0; fi
 [[ $# == 0 || ( $# == 1 && -n $1 ) ]] || { usage >&2; exit 2; }
 entry=${1:-}
@@ -45,6 +67,7 @@ cleanup() {
   trap '' HUP INT TERM
   stop_job "$build_pid"
   stop_job "$player_pid"
+  if (( status_visible )); then printf '\n' >&2; fi
   rm -rf -- "$work"
 }
 trap cleanup EXIT
@@ -57,7 +80,14 @@ mkdir "$stage" "$carts"
 run_endpoint() {
   local result=0
   set -m
-  TMPDIR=$work "$runner" "$1" "$entry" "$stage" & build_pid=$!
+  if [[ -n $red && -t 1 ]]; then
+    TMPDIR=$work "$runner" "$1" "$entry" "$stage" > "$work/diagnostics" 2>&1 &
+  elif [[ -n $red ]]; then
+    TMPDIR=$work "$runner" "$1" "$entry" "$stage" 2> "$work/diagnostics" &
+  else
+    TMPDIR=$work "$runner" "$1" "$entry" "$stage" &
+  fi
+  build_pid=$!
   set +m
   # The Lua CLI may receive TERM alone while its compiler/processor is still
   # running. Do not wait indefinitely for that command after the CLI exits.
@@ -65,6 +95,11 @@ run_endpoint() {
   wait "$build_pid" || result=$?
   check_quit
   build_pid=
+  if [[ -n $red && -s $work/diagnostics ]]; then
+    if (( result )); then printf '%s' "$red" >&2; fi
+    cat "$work/diagnostics" >&2
+    if (( result )); then printf '%s' "$reset" >&2; fi
+  fi
   return "$result"
 }
 nearest_root() {
@@ -114,14 +149,27 @@ snapshot() {
   done
 }
 active_player='' active_kind='' generation=0 newest='' awaiting='' deadline=0 reloading=0
+# Player messages can arrive between saves. Give each its own line rather
+# than letting the next status refresh overwrite it. Pipes keep plain output.
+player_lines() {
+  local line
+  while IFS= read -r line || [[ -n $line ]]; do printf '\r\033[2K%s\n' "$line"; done
+}
+start_player() {
+  if (( live )); then
+    if [[ -t 1 ]]; then exec "$@" > >(player_lines) 2>&1; fi
+    exec "$@" 2> >(player_lines >&2)
+  fi
+  exec "$@"
+}
 launch_player() {
   stop_job "$player_pid"; player_pid=
   check_quit
   set -m
   case $active_kind in
-    persistent) (cd -- "$carts" && exec "$active_player" -root_path "$carts" -run "$newest") & ;;
-    pico8) "$active_player" -run "$cart" & ;;
-    other) "$active_player" "$cart" & ;;
+    persistent) (cd -- "$carts" && start_player "$active_player" -root_path "$carts" -run "$newest") & ;;
+    pico8) start_player "$active_player" -run "$cart" & ;;
+    other) start_player "$active_player" "$cart" & ;;
   esac
   player_pid=$!
   set +m
@@ -134,6 +182,7 @@ check_reload() {
   if [[ -n $player_pid ]] && ! kill -0 -- "-$player_pid" 2>/dev/null; then
     wait "$player_pid" 2>/dev/null || :
     player_pid=''; awaiting=''
+    clear_status
     printf 'phase8 dev: player exited; will relaunch on the next build\n' >&2
   fi
   [[ -n $awaiting ]] || return 0
@@ -144,6 +193,7 @@ check_reload() {
       if [[ $file != "$carts/$newest" ]]; then rm -f -- "$file"; fi
     done
   elif (( SECONDS >= deadline )); then
+    clear_status
     if (( reloading )); then
       # The old cart may have crashed before it could load the fixed code.
       printf 'phase8 dev: reload not acknowledged; restarting the latest development cart\n' >&2
@@ -177,7 +227,8 @@ publish() {
   if (( ! reuse )); then launch_player; fi
 }
 rebuild() {
-  rm -f -- "$stage/watch" "$stage/game.p8" "$stage/player"
+  clear_status
+  rm -f -- "$stage/watch" "$stage/game.p8" "$stage/player" "$stage/tokens"
   local built=0 previous_entry=$watched_entry
   touch "$work/build-start"
   if run_endpoint --dev-build && [[ -f $stage/game.p8 ]]; then built=1; fi
@@ -207,8 +258,10 @@ LUA
     if [[ $watched_entry != "$previous_entry" ]] &&
        [[ $built == 0 || ! -f $watched_entry || $watched_entry -nt $work/build-start ]]; then pending=1; fi
   fi
-  if (( built )) && publish; then :
-  else printf 'phase8 dev: build or launch failed; watching for changes\n' >&2; fi
+  if (( built )); then
+    if publish; then built_status
+    else printf '%sPlayer launch failed%s  Waiting for changes.\n' "$red" "$reset" >&2; fi
+  else printf '%sBuild failed%s  Waiting for changes.\n' "$red" "$reset" >&2; fi
 }
 pending=0
 watch_paths
@@ -216,7 +269,7 @@ if [[ -z $entry && ! -e $root/phase8.config.lua && ! -L $root/phase8.config.lua 
   die 'no phase8.config.lua in the current directory or its parents; supply an entry for standalone use'
 fi
 project_name=${root##*/}
-printf 'Watching %s (Ctrl-C to stop)\n' "${project_name:-/}" >&2
+printf 'Watching %s  %s(Ctrl-C to stop)%s\n' "${project_name:-/}" "$dim" "$reset" >&2
 snapshot > "$work/seen" || :
 rebuild
 while :; do

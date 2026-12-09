@@ -306,14 +306,20 @@ if (matches.length !== 1) {
 process.stdout.write(matches[0] + '\0');
 JS
 )
+# These frontends use stdout for Lua on success and sometimes diagnostics on failure.
+compile_to_file() {
+  local dest=$1 status
+  shift
+  run_tool "$@" > "$dest" || { status=$?; cat "$dest"; return "$status"; }
+}
 compile_entry() {
   local project name lua=$work/main.lua search_root emitted
   project=${entry%/*}; project=${project:-/}; search_root=$project; name=${entry##*/}
   case ${name##*.} in
     lua) lua=$entry ;;
     tl) (cd "$project" && run_tool "$tool_tl" gen --gen-target 5.3 --gen-compat off "./$name" -o "$lua") ;;
-    fnl) run_tool "$tool_fennel" --compile "$entry" > "$lua" ;;
-    moon) run_tool "$tool_moonc" -p "$entry" > "$lua" ;;
+    fnl) compile_to_file "$lua" "$tool_fennel" --compile "$entry" ;;
+    moon) compile_to_file "$lua" "$tool_moonc" -p "$entry" ;;
     yue) run_tool "$tool_yue" --target 5.1 -o "$lua" "$entry" ;;
     luau) run_tool "$tool_darklua" process --config "$project/darklua.json" "$entry" "$lua" ;;
     ts) compile_ts
@@ -388,11 +394,29 @@ write_cart() {
   else { printf '%s\n' 'pico-8 cartridge // http://www.pico-8.com' 'version 42' '__lua__'; cat "$processed"; } > "$1"; fi
 }
 lines() { awk 'END {print NR}' "$1"; }
+count_tokens() {
+  local status=0
+  shrinko8 --input-count --parsable-count --no-count-compress "$@" > "$work/counts" || status=$?
+  # Keep diagnostics on stdout, including their original line endings. Only
+  # shrinko8's machine-readable counts belong in the private status channel.
+  lua -E - "$work/counts" "$work/tokens" <<'LUA'
+local input = assert(io.open(arg[1], 'rb'))
+local output = assert(io.open(arg[2], 'wb'))
+for line in input:lines('L') do
+  local record = line:gsub('[\r\n]+$', '') .. ':'
+  local metric, value = record:match('^count:input:([%w_]+):(%d+):')
+  if metric == 'tokens' then assert(output:write(value, '\n'))
+  elseif not metric then assert(io.write(line)) end
+end
+assert(output:close()); assert(io.flush())
+LUA
+  (( status == 0 )) || return "$status"
+  tokens=$(<"$work/tokens")
+  [[ $tokens =~ ^[0-9]+$ ]] || die 'no valid shrinko8 token count'
+}
 report_lua() {
-  local counts tokens n
-  counts=$(shrinko8 --input-count --parsable-count --no-count-compress "$2")
-  tokens=$(printf '%s\n' "$counts" | awk -F: '$1=="count" && $2=="input" && $3=="tokens" {print $4}')
-  [[ $tokens =~ ^[0-9]+$ ]] || die "no valid shrinko8 token count for $1"
+  local tokens n
+  count_tokens "$2"
   n=$(lines "$2")
   printf '%s (PICO-8 Lua): %s lines, %s tokens\n' "$1" "$n" "$tokens"
 }
@@ -491,13 +515,11 @@ esac
 [[ -f $processed ]] || die 'processor did not produce an output file'
 if [[ $stats == true ]]; then report_lua processed "$processed"; fi
 if [[ $mode == dev-build ]]; then
-  counts=$(shrinko8 --lint --no-lint-unused --no-lint-undefined --no-lint-duplicate --no-lint-fail --input-count --parsable-count --no-count-compress "$processed") || { printf '%s\n' "$counts" >&2; exit 1; }
-  tokens=$(printf '%s\n' "$counts" | awk -F: '$1=="count" && $2=="input" && $3=="tokens" {print $4}')
-  [[ $tokens =~ ^[0-9]+$ ]] || die 'could not count development cartridge tokens'
+  count_tokens --lint --no-lint-unused --no-lint-undefined --no-lint-duplicate --no-lint-fail "$processed"
   staged=$(mktemp "$dev_dir/.cart.XXXXXXXX")
   write_cart "$staged"
+  printf '%s\n' "$tokens" > "$dev_dir/tokens"
   mv -f "$staged" "$dev_dir/game.p8"; staged=
-  printf 'Built %s  %s/8192 tokens\n' "${entry#"$PWD/"}" "$tokens"
   exit 0
 fi
 if [[ $mode == explicit ]]; then

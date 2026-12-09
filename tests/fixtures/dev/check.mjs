@@ -136,7 +136,7 @@ try {
   const edited = await launch(1, 'text_cart');
   assert.ok(edited.cart.endsWith(editedAssets), 'asset-only save not reflected in player cart');
   unlinkSync(file(include));
-  await watch('failed include build', () => text(log).includes('build or launch failed'));
+  await watch('failed include build', () => text(log).includes('Build failed'));
   assert.ok(alive(edited.pid), 'missing include stopped the working cart');
   write(include, 'printh("restored_include")\n');
   await launch(2, 'restored_include');

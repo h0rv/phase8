@@ -4,20 +4,10 @@
 -- directory as -root_path. Publish increasing generations; prune older files
 -- once p8ack.txt contains the new basename. One publisher per session.
 -- An acknowledgement means this version's Lua started, not that _init or
--- a frame completed. If the next version doesn't acknowledge, the watcher
--- should report it and offer to restart its own player with the clean cart.
+-- a frame completed.
 -- A paused/crashed cart, a loop that never calls flip, replacing _draw after
 -- startup, and carts that exceed limits with the extra code can miss reloads.
 -- Relative includes, cart loads and file operations see the private cart root.
---
--- Reference: https://www.lexaloffle.com/dl/docs/pico-8_manual.txt
--- See Using an External Text Editor, LOAD and SERIAL. CTRL-R reads external
--- changes, not RUN alone. There is no documented -watch. On PICO-8 0.2.7
--- replacing the running cart with -watch did not start the new version.
--- Channel 0x806 read the initial byte from -i, and 0x807 wrote it to -o.
--- Appending to the regular input file after EOF did not deliver another byte.
--- https://github.com/jspicl/jspicl/blob/main/packages/docs/reference/cli.md
--- describes reserving cartdata slot 63. LS and LOAD leave every slot available.
 local command, source, dest = table.unpack(arg)
 local name = dest and dest:match('([^/]+)$')
 assert(command == 'instrument' and source and name and not arg[4] and
