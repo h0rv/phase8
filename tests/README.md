@@ -46,6 +46,12 @@ Test three cart generations in one licensed PICO-8 process. Set `PICO8` to the e
 bash tests/dev-runtime.sh
 ```
 
+Check that a save after a runtime error restarts only the stuck player and that later saves reuse the new window:
+
+```sh
+mise exec -- bash tests/dev-recovery.sh
+```
+
 ## Runtime verification
 
 If you have a licensed copy of PICO-8, put `pico8` on PATH to test the packaged runtime cart directly. Otherwise the suite uses the pinned z8lua interpreter. The test driver supplies the cart API functions and calls `_init`. The cart must print exactly `4109` followed by a newline and request shutdown. A separate [operator fixture](fixtures/operators/main.lua) compares 440 results from z8lua with the same program in standard Lua. The inputs stay within the integer range that both runtimes represent exactly. This comparison does not imply that PICO-8 has Lua's 64-bit integer or floating point semantics.
