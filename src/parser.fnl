@@ -335,6 +335,18 @@
     (or (= tail.tag :name) (= tail.tag :field) (= tail.tag :index)
         (= tail.tag :call) (= tail.tag :paren)))
 
+  (fn reject-plus-equals [lhs]
+    (local rhs (peek 1))
+    (local after (peek 2))
+    (local simple (and (= lhs.tag :name) (= rhs.kind :number)
+                       (or (= after.kind :eof) (= after.text ";")
+                           (. terminator after.text))))
+    (local hint (if simple
+                    (string.format "use '%s = %s + %s' in Lua" lhs.name
+                                   lhs.name rhs.text)
+                    "use an explicit assignment in Lua"))
+    (fail (.. "'+=' is PICO-8 shorthand; " hint)))
+
   (fn assign-or-call [first]
     (local e (prefix))
     (if (and ?pico (. compound (text)))
@@ -353,6 +365,8 @@
         (and (= e.tag :call) (not= (text) ",") (not= (text) "="))
         (node :callstmt first {:expr e})
         (let [targets [(target e)]]
+          (when (and (not ?pico) (= (text) "+="))
+            (reject-plus-equals e))
           (while (eat ",")
             (table.insert targets (target (prefix))))
           (need "=")

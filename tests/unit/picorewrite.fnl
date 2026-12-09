@@ -18,6 +18,7 @@
   (local plain
          "-- if (x) ?\r\n\tfunction _draw() print('!=') end  --[[ ? += ]]\n")
   (assert (= plain (convert plain)))
+  (assert (= (run "local x=0; x += 1; return x" {}) 1))
   (assert (= (convert "a\t=0b11\\2^^b!=c //hey\r\n") "a\t=3//2~b~=c -- hey\r\n"))
   (assert (= (run "return 2-// a comment\n1" {}) 1))
   (assert (= (run "return 1-0xffff^2" {}) 0))

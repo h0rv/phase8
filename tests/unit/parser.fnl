@@ -45,8 +45,23 @@
   (expression "a ^ -b ^ c" "(a ^ (- (b ^ c)))")
   (expression "(a + b) * c" "((paren (a + b)) * c)"))
 
+(fn plus-equals []
+  (local generic "'+=' is PICO-8 shorthand; use an explicit assignment in Lua")
+  (each [_ [source col message] (ipairs [["x += 1"
+                                          5
+                                          "'+=' is PICO-8 shorthand; use 'x = x + 1' in Lua"]
+                                         ["get()[key()] += 1" 16 generic]
+                                         ["x += 1 or f()" 5 generic]
+                                         ["x + = 1" 5 "expected '='"]])]
+    (local (ok err) (pcall chunk (.. "\n  " source)))
+    (assert (and (not ok) (= err
+                             (string.format "parser.lua:2:%d: error: %s" col
+                                            message)))
+            (tostring err))))
+
 (fn test []
   (precedence)
+  (plus-equals)
   (local [decl prefix star bare init method legacy]
          (chunk (.. "local a <const>,b <close> =0x1.fp2,false;local <const> x,y=nil,true;"
                     "global *;global p;global q=4;function a.b:c(x,...args)return ... end;goto=global")))

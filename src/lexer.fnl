@@ -5,7 +5,9 @@
                            "%S+")]
   (tset keywords word true))
 
-(local pairs-of-symbols {".." true
+;; Recognize += for diagnostics only; it is not a Lua assignment operator.
+(local pairs-of-symbols {"+=" true
+                         ".." true
                          "==" true
                          "~=" true
                          "<=" true
