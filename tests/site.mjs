@@ -81,7 +81,7 @@ for (const file of files()) if (file.endsWith('.html')) {
 }
 function checkLink(file, ref) {
   const url = new URL(ref, new URL(file, base));
-  if (url.origin !== base.origin) return; // Never fetch external URLs.
+  if (url.origin !== base.origin || ref === 'https://horv.co/cartty/') return; // Cartty is a separate site on the same domain.
   const pathname = decodeURIComponent(url.pathname);
   assert(pathname.startsWith(base.pathname), `${file}: ${ref} escapes project prefix`);
   const relative = pathname.slice(base.pathname.length);

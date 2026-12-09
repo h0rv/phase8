@@ -7,13 +7,17 @@ _phase8() {
         words="$commands $help $opts"; files=-f
     else
         case ${COMP_WORDS[1]} in
-            init|editor|build|types|run|dev|completions)
+            dev)
+                if (( COMP_CWORD == 2 )); then words="$help --terminal"; files=-f
+                elif (( COMP_CWORD == 3 )) && [[ ${COMP_WORDS[2]} == --terminal ]]; then files=-f
+                fi ;;
+            init|editor|build|types|run|completions)
                 (( COMP_CWORD == 2 )) || return 0
                 words=$help
                 case ${COMP_WORDS[1]} in
                     init) words+=' lua pico8 teal fennel moonscript yuescript typescript luau' ;;
                     completions) words+=' bash zsh fish' ;;
-                    run|dev) files=-f ;;
+                    run) files=-f ;;
                 esac ;;
             -h|--help) return 0 ;;
             *)

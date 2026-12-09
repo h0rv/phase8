@@ -212,6 +212,16 @@ find_mac_pico8() {
   done
   return 1
 }
+select_cartty() {
+  local candidate
+  for candidate in "${PHASE8_PLAYER:-}" "$tool_player" cartty; do
+    [[ ${candidate##*/} == cartty ]] || continue
+    # Manifest paths are absolute; environment paths are caller-relative.
+    if [[ $candidate == */* && $candidate != /* ]]; then candidate=$caller/$candidate; fi
+    if type -P -- "$candidate" >/dev/null; then console=("$candidate"); return; fi
+  done
+  die 'Cartty not found. Install Cartty and put cartty on PATH: https://horv.co/cartty/'
+}
 select_player() {
   if [[ -n ${PHASE8_PLAYER:-} ]]; then console=("$PHASE8_PLAYER")
   elif [[ -n ${PICO8:-} ]]; then console=("$PICO8" -run)
@@ -440,7 +450,7 @@ fi
 if [[ ${1:-} == --project ]]; then
   [[ $# == 2 && ( $2 == build || $2 == run ) ]] || { usage >&2; exit 2; }
   mode=$2
-elif [[ ${1:-} == --dev-build || ${1:-} == --dev-player ]]; then
+elif [[ ${1:-} == --dev-build || ${1:-} == --dev-player || ${1:-} == --dev-terminal ]]; then
   [[ $# == 3 && $3 == /* && -d $3 ]] || die 'expected entry and absolute dev staging directory'
   mode=${1#--}; dev_dir=$3
   case $2 in '') dev_entry='' ;; /*) dev_entry=$2 ;; *) dev_entry=$PWD/$2 ;; esac
@@ -466,8 +476,8 @@ if [[ $mode == dev-* ]]; then
     find_project || die 'no phase8.config.lua in the current directory or its parents'
     read_project
   fi
-  if [[ $mode == dev-player ]]; then
-    select_player
+  if [[ $mode == dev-player || $mode == dev-terminal ]]; then
+    if [[ $mode == dev-terminal ]]; then select_cartty; else select_player; fi
     kind=other; if [[ ${console[1]:-} == -run ]]; then kind=pico8; fi
     # Resolve PATH here: the watcher may launch the player from another directory.
     player=$(type -P -- "${console[0]}" && printf .)

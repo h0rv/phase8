@@ -25,18 +25,19 @@ phase8 build
 
 Edit `main.lua` to change the ball. `phase8.config.lua` names the entry file. `game.p8` is the built cartridge. For a different language, use `phase8 init LANGUAGE` in a new directory. The [language guide](https://horv.co/phase8/languages.html) lists the compiler each starter needs. For TypeScript, run `npm ci` after `phase8 init typescript`.
 
-With [PICO-8 or FAKE-08](https://horv.co/phase8/package.html#player) installed, build and play:
+## Play in your terminal with Cartty
+
+[Cartty](https://horv.co/cartty/) is our terminal cartridge player. Install Cartty 0.2.0 or later, put `cartty` on your PATH, and install [shrinko8](https://horv.co/phase8/package.html#shrinko8) once. From the game directory, run:
 
 ```sh
-phase8 run
+phase8 dev --terminal
 ```
 
-To rebuild when you save, install shrinko8 once and start the watcher:
+![Suuperhoot running in Cartty beside the Phase8 build log, which shows 306 of 8192 tokens.](assets/cartty-dev.png)
 
-```sh
-uv tool install shrinko
-phase8 dev
-```
+Save `main.lua` to reload the ball. If a build fails, the last working game stays open beside the error. Use `printh()` to add a message to the log and Ctrl-Q to quit. No tmux or second terminal is needed.
+
+To play in [PICO-8 or FAKE-08](https://horv.co/phase8/package.html#player), use `phase8 run`. Use `phase8 dev` to reload on save with your configured player.
 
 `button.left`, `palette.red` and `screen.width` compile to numbers without an import. Run `phase8 editor` for completion in your game source. Shell completion for the CLI is separate.
 

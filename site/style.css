@@ -26,6 +26,7 @@ nav a:hover { text-decoration: underline; }
 nav [aria-current] { color: #f5cf89; }
 .skip:not(:focus) { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
 figure { margin: 1rem 0; }
+figure img { display: block; max-width: 100%; height: auto; }
 figcaption { color: #bbb7c5; font: .9rem ui-monospace, Consolas, monospace; }
 pre { position: relative; background: #222230; padding: .8rem; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .9rem; }
 figure pre { margin-top: .35rem; }

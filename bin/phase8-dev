@@ -3,7 +3,7 @@
 set -eu
 export LC_ALL=C
 unset CDPATH
-usage() { printf 'Usage: phase8 dev [entry]\n'; }
+usage() { printf 'Usage: phase8 dev [--terminal] [entry]\n  --terminal  Play with Cartty in the terminal.\n'; }
 live=0 status_visible=0 green='' red='' dim='' reset=''
 if [[ -t 2 && ${TERM:-dumb} != dumb ]]; then
   live=1
@@ -32,7 +32,9 @@ built_status() {
   status_visible=1
 }
 if [[ $# == 1 && ( $1 == --help || $1 == -h ) ]]; then usage; exit 0; fi
-[[ $# == 0 || ( $# == 1 && -n $1 ) ]] || { usage >&2; exit 2; }
+player_endpoint=--dev-player
+if [[ ${1:-} == --terminal ]]; then player_endpoint=--dev-terminal; shift; fi
+[[ $# == 0 || ( $# == 1 && -n $1 && $1 != --terminal ) ]] || { usage >&2; exit 2; }
 entry=${1:-}
 anchor=$PWD
 if [[ -n $entry ]]; then
@@ -288,7 +290,7 @@ check_reload() {
 }
 publish() {
   local player kind reuse=0
-  run_endpoint --dev-player || return 1
+  run_endpoint "$player_endpoint" || return 1
   { IFS= read -r -d '' player && IFS= read -r -d '' kind; } < "$stage/player" || die 'invalid runner player metadata'
   [[ -n $player && ( $kind == pico8 || $kind == other || $kind == cartty ) ]] || die 'unknown player type'
   if [[ $kind == pico8 ]]; then

@@ -80,6 +80,9 @@ check {-o art} <-o><artifact.lua>
 check {--to-lua art} <--to-lua><artifact.lua>
 check art <artifact.lua>
 foreach cmd {dev run} {check "$cmd art" "<$cmd><artifact.lua>"}
+check {dev --ter} <dev><--terminal>
+check {dev --terminal art} <dev><--terminal><artifact.lua>
+check {run --ter} <run><--ter>
 check {editor art} <editor><art>
 check {init art} <init><art>
 check {completions fish --he} <completions><fish><--he>

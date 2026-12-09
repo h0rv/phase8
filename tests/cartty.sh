@@ -16,7 +16,7 @@ export TMPDIR="$work/tmp ' \$(false)" TEST_LOG=$work/player.log
 bin="$work/tools ; \$(false)"
 project="$work/project ; \$(false)"
 mkdir "$TMPDIR" "$bin" "$project" "$work/stage"
-export PATH="$bin:$PATH"
+export PATH="$bin:$repo/bin:$PATH"
 cd "$project"
 cat > "$bin/cartty" <<'PLAYER'
 #!/usr/bin/env bash
@@ -73,9 +73,29 @@ selected cartty cartty
 ln -s "$bin/cartty" "$discovery/FAKE08"; selected FAKE08 other
 ln -s "$bin/cartty" "$discovery/pico8"; selected pico8 pico8
 
+# Terminal mode ignores GUI overrides, but honors Cartty-specific environment
+# and manifest paths with their usual caller/project-relative anchoring.
+mkdir -p child/tools custom
+ln -s "$bin/cartty" child/tools/cartty; ln -s "$bin/cartty" custom/cartty
+cd child
+terminal_player() {
+  PATH="$discovery" "$repo/bin/phase8-run" --dev-terminal '' "$work/stage" || return
+  { IFS= read -r -d '' player; IFS= read -r -d '' kind; } < "$work/stage/player"
+  [[ $player == "$1" && $kind == cartty ]]
+}
+printf 'return {entry="main.pico.lua", tools={player="custom/cartty"}}\n' > ../phase8.config.lua
+PHASE8_PLAYER=tools/cartty terminal_player "$PWD/tools/cartty"
+PHASE8_PLAYER=other terminal_player "$project/custom/cartty"
+printf 'return {entry="main.pico.lua", output="release.p8", tools={player="FAKE08"}}\n' > ../phase8.config.lua
+PICO8=pico8 FAKE08=FAKE08 terminal_player "$discovery/cartty"
+rm "$discovery/cartty"
+if terminal_player unused 2> "$work/error"; then fail 'missing Cartty unexpectedly succeeded'; fi
+grep -Fq 'Install Cartty and put cartty on PATH: https://horv.co/cartty/' "$work/error" || fail 'missing install hint'
+cd ..
+
 : > "$TEST_LOG"
 # Detach from the controlling terminal even when the test itself has one.
-perl -MPOSIX -e 'POSIX::setsid() >= 0 or die $!; exec @ARGV or die $!' "$repo/bin/phase8-dev" </dev/null > "$work/dev.log" 2>&1 & watcher=$!
+perl -MPOSIX -e 'POSIX::setsid() >= 0 or die $!; exec @ARGV or die $!' "$repo/bin/phase8-dev" --terminal </dev/null > "$work/dev.log" 2>&1 & watcher=$!
 end=$((SECONDS+15))
 while kill -0 "$watcher" 2>/dev/null; do
   (( SECONDS < end )) || fail 'headless Cartty did not exit'
@@ -90,7 +110,8 @@ no_workspace || fail 'headless watcher left a work directory'
 for mode in terminal redirected; do
   printf 'print("first")\n' > main.pico.lua
   : > "$TEST_LOG"; : > "$work/dev.out"; : > "$work/dev.log"
-  TERM=xterm NO_COLOR=1 expect -f "$repo/tests/fixtures/cartty.exp" "$repo/bin/phase8-dev" "$work" "$mode" || fail "PTY test failed: $mode"
+  args=(dev --terminal); if [[ $mode == redirected ]]; then args+=(main.pico.lua); fi
+  PHASE8_PLAYER=other TERM=xterm NO_COLOR=1 expect -f "$repo/tests/fixtures/cartty.exp" "$work" "$mode" "$repo/dist/phase8.lua" "${args[@]}" || fail "PTY test failed: $mode"
   [[ $(grep -c '^watch:' "$TEST_LOG") -eq 1 ]] || fail 'Cartty restarted'
   pid=$(grep '^watch:' "$TEST_LOG"); if kill -0 "${pid#watch:}" 2>/dev/null; then fail 'Cartty survived watcher shutdown'; fi
   cmp "$work/release" release.p8

@@ -181,7 +181,7 @@ set -eu
 mkdir -p _site/files
 git archive --format=zip --prefix=treasure-hunt/ HEAD:examples/kenney-assets > _site/files/treasure-hunt.zip
 rm -f _site/ball.js _site/beacon.p8 _site/beacon.lua _site/phase8.lua _site/phase8-scm-1.all.rock
-cp assets/lua_pico_8.png assets/phase8-lockup.png site/style.css site/copy.js _site/
+cp assets/lua_pico_8.png assets/phase8-lockup.png assets/cartty-dev.png site/style.css site/copy.js _site/
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 bash scripts/site-previews.sh "$tmp"
 lua site/render.lua _site "$tmp"

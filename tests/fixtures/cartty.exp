@@ -1,11 +1,12 @@
 # Run the watcher under a real controlling terminal. Only the mock player
 # prefixes a line with pane:, so direct writes cannot pass as log pane data.
-lassign $argv dev work mode
+lassign $argv work mode
+set command [lrange $argv 2 end]
 set timeout 20
 if {$mode eq "redirected"} {
-    spawn -noecho sh -c {exec "$1" >"$2/dev.out" 2>"$2/dev.log"} sh $dev $work
+    spawn -noecho sh -c {work=$1; shift; exec "$@" >"$work/dev.out" 2>"$work/dev.log"} sh $work {*}$command
 } else {
-    spawn -noecho $dev
+    spawn -noecho {*}$command
 }
 proc see {pattern} {
     expect {
