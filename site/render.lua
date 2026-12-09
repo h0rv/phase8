@@ -133,7 +133,7 @@ local function nav(current, sections)
     end
     return '<ul>' .. table.concat(links) .. '</ul>'
   end
-  return '<nav aria-label="Documentation">' .. list(topics) .. '</nav>'
+  return '<nav class="doc-tree" aria-label="Documentation">' .. list(topics) .. '</nav>'
 end
 local function sequence(id)
   local links = {}

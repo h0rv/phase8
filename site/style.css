@@ -22,7 +22,11 @@ aside { align-self: start; position: sticky; top: 1rem; max-height: calc(100vh -
 nav p { color: var(--muted, #bbb7c5); font-weight: 600; font-size: .88rem; margin: 1.6rem 0 .35rem; }
 nav ul { list-style: none; margin: 0; padding: 0; }
 nav li { margin: .12rem 0; }
-nav ul ul { margin: .15rem 0 .5rem .3rem; padding-left: .75rem; border-left: 1px solid #494651; font-size: .92rem; }
+.doc-tree > ul > li { margin-block: .55rem; }
+.doc-tree > ul > li > a { font-weight: 650; }
+.doc-tree ul ul { margin: .2rem 0 .45rem .375rem; padding-inline-start: 1.25rem; border-inline-start: 1px solid #64606e; font-size: .92rem; }
+.doc-tree ul ul > li { position: relative; }
+.doc-tree ul ul > li::before { content: ''; position: absolute; inset-inline-start: -1.25rem; top: .8em; width: .85rem; border-block-start: 1px solid #64606e; }
 nav a { display: inline-block; color: #c5c1ce; text-decoration: none; }
 nav a:hover { text-decoration: underline; }
 nav [aria-current="page"] { color: #f5cf89; font-weight: 650; }
