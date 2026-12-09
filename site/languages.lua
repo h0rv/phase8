@@ -37,8 +37,7 @@ return function(page, read, code, source, shell, json, escape, out, choices, fig
     .. '<p>Teal already defines <code>print</code> and <code>load</code>. To use their console signatures, bind them locally:</p>'
     .. source('local draw_text = print as Pico8Print\nlocal load_cart = load as Pico8Load')
   setup.fennel = [[<p>Install <a href="https://fennel-lang.org/setup">Fennel</a> so that <code>fennel</code> is on your PATH. Define callbacks by name, e.g. <code>(fn _draw [] (cls 1))</code>.</p>]]
-  notes.fennel = [[<p>A warning about stripping the entry file's final return is expected for this example.</p>
-<h2>Optional editor setup</h2><p>Put <code>flsproject.fnl</code> beside your entry file so <a href="https://git.sr.ht/~xerool/fennel-ls">fennel-ls</a> recognizes the console globals.</p>]]
+  notes.fennel = [[<h2>Optional editor setup</h2><p>Put <code>flsproject.fnl</code> beside your entry file so <a href="https://git.sr.ht/~xerool/fennel-ls">fennel-ls</a> recognizes the console globals.</p>]]
     .. file('flsproject.fnl','{:extra-globals "' .. table.concat(globals,' ') .. '"}',source)
     .. shell('fennel-ls --lint main.fnl')
   setup.moonscript = [[<p>Install <code>moonc</code> from the <a href="https://luarocks.org/modules/leafo/moonscript">MoonScript LuaRock</a>. Define callbacks with <code>_draw = -&gt;</code>. Declare shared state outside the callbacks with <code>local x, dx</code>.</p>]]

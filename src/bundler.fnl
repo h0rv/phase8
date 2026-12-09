@@ -22,7 +22,15 @@
         (let [tok (. tokens stmt.first)]
           (when (not (and root? (= i (length block))))
             (fail tok "non-trailing return in entry chunk"))
-          (warn tok "stripping trailing return from entry chunk")
+          ;; Frontends often end the entry with `return _draw`. Dropping a
+          ;; name or literal needs no warning, but dropping a call may matter.
+          (when (accumulate [effect false _ v (ipairs stmt.values)]
+                  (or effect
+                      (not (or (= v.tag :name) (= v.tag :nil) (= v.tag :number)
+                               (= v.tag :string) (= v.tag :boolean)
+                               (= v.tag :function)))))
+            (warn tok
+                  "the cartridge ignores this final return; its expression will not run"))
           (for [j stmt.first stmt.last] (set (. tokens j :text) ""))
           (table.remove block i))
         (do
