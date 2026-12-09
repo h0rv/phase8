@@ -75,6 +75,8 @@ if {$shell eq "zsh"} {set dir {asset dir}} else {set dir {asset dir/}}
 check {--path a} "<--path><$dir>"
 check {--path art} <--path><art>
 check {--path . art} <--path><.><artifact.lua>
+check {dev --no-ec} <dev><--no-echo-print>
+check {dev --no-echo-print art} <dev><--no-echo-print><artifact.lua>
 check {artifact.lua --shi} <artifact.lua><--shims>
 check {-o art} <-o><artifact.lua>
 check {--to-lua art} <--to-lua><artifact.lua>

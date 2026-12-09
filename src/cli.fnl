@@ -1,7 +1,7 @@
 (local {: compile} (require :src.bundler))
 (local {: convert} (require :src.importer))
 (local usage
-       "usage: phase8 <entry.lua> [-o <out.lua>] [--path <dir>] [--shims] [--lowercase] [--no-bundle]\n       phase8 <cart.p8|source.pico.lua> [-o <out.lua>]\n       phase8 --to-lua <source.lua> [-o <out.lua>]\n       phase8 init LANGUAGE\n       phase8 completions SHELL\n       phase8 editor\n       phase8 build\n       phase8 types\n       phase8 run [entry]\n       phase8 dev [entry]")
+       "usage: phase8 <entry.lua> [-o <out.lua>] [--path <dir>] [--shims] [--lowercase] [--no-bundle]\n       phase8 <cart.p8|source.pico.lua> [-o <out.lua>]\n       phase8 --to-lua <source.lua> [-o <out.lua>]\n       phase8 init LANGUAGE\n       phase8 completions SHELL\n       phase8 editor\n       phase8 build\n       phase8 types\n       phase8 run [entry]\n       phase8 dev [--no-echo-print] [entry]")
 
 (fn die [msg] (error (.. "phase8:1:1: error: " msg) 0))
 (fn main [args]
@@ -132,17 +132,16 @@
     (and (= 1 (length arg)) (or (= (. arg 1) "--help") (= (. arg 1) "-h")))
     (print usage)
     (and (= 2 (length arg)) (or (= (. arg 2) :--help) (= (. arg 2) :-h))
-         (or (= (. arg 1) :run) (= (. arg 1) :build) (= (. arg 1) :dev)
-             (= (. arg 1) :types)))
-    (print (.. "Usage: phase8 " (. arg 1)
-               (if (or (= (. arg 1) :run) (= (. arg 1) :dev)) " [entry]" "")))
+         (or (= (. arg 1) :run) (= (. arg 1) :build) (= (. arg 1) :types)))
+    (print (.. "Usage: phase8 " (. arg 1) (if (= (. arg 1) :run) " [entry]" "")))
     (or (= (. arg 1) :run) (= (. arg 1) :build) (= (. arg 1) :dev)
         (= (. arg 1) :types))
     (let [command (if (= (. arg 1) :dev)
-                      (case (length arg)
-                        1 "exec phase8-dev"
-                        2 (.. "exec phase8-dev '"
-                              (string.gsub (. arg 2) "'" "'\\''") "'"))
+                      (.. "exec phase8-dev "
+                          (table.concat (icollect [i a (ipairs arg)]
+                                          (when (> i 1)
+                                            (.. "'" (a:gsub "'" "'\\''") "'")))
+                                        " "))
                       (= (length arg) 1)
                       (.. "phase8-run --project " (. arg 1))
                       (and (= (. arg 1) :run) (= (length arg) 2))

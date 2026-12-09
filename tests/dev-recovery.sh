@@ -91,7 +91,7 @@ await() {
 }
 start() {
   : > "$LAUNCHES"
-  "$repo/bin/phase8-dev" >> "$work/watcher.log" 2>&1 & watcher=$!
+  "$repo/bin/phase8-dev" "$@" >> "$work/watcher.log" 2>&1 & watcher=$!
 }
 config_unchanged() { cmp "$work/original-config" "$config_dir/config.txt" || fail 'user config changed'; }
 launch() {
@@ -126,10 +126,17 @@ finish() {
 # The first cart acknowledges, then hits an actual runtime error. Its PID
 # is alive but cannot poll for the fix. Wait through the normal six seconds.
 # Mention button in a comment so the runner exercises its native probe too.
-save broken 'assert(false,"intentional runtime error") -- button'
-start
+save broken 'printh("ordinary host message")
+print("screen only")
+function _draw() local dir=true; local dir_x=dir.x end -- button'
+start --no-echo-print
 await launch 1 dev00000001.p8
 ack dev00000001.p8 broken
+await grep -Fq 'PICO-8 runtime error' "$work/watcher.log"
+await grep -Fq "_draw: attempt to index local 'dir' (a boolean value)" "$work/watcher.log"
+await grep -Fq 'stack traceback:' "$work/watcher.log"
+await line "$work/watcher.log" 'ordinary host message'
+if line "$work/watcher.log" 'screen only'; then fail 'echoed screen text with --no-echo-print'; fi
 old=$pid
 save corrected
 await launch 2 dev00000002.p8
@@ -137,6 +144,7 @@ await launch 2 dev00000002.p8
 ack dev00000002.p8 corrected
 save third;  ack dev00000003.p8 third
 save fourth; ack dev00000004.p8 fourth
+[[ $(grep -Fc 'PICO-8 runtime error' "$work/watcher.log") == 1 ]] || fail 'expected one crash report'
 # TERM asks SDL to quit normally. Check that PICO-8 saved config before the
 # watcher deletes the private home. The second run tests watcher-driven shutdown.
 kill -TERM "$pid"
@@ -152,9 +160,16 @@ await launch 1 dev00000001.p8
 await launch 2 game.p8
 await line "$root/trace.txt" clean_only
 printf 'PID %s ran the clean fallback\n' "$pid"
-save retry
+save retry 'function _init()
+ cls(0)
+ local x,y=print("echo this",10,12,7)
+ assert(x>10 and type(y)=="number")
+ printh("print returned its coordinates")
+end'
 await launch 3 dev00000002.p8
 ack dev00000002.p8 retry
+await line "$work/watcher.log" 'echo this'
+await line "$work/watcher.log" 'print returned its coordinates'
 save fifth; ack dev00000003.p8 fifth
 finish 3
 printf 'Recovery passed; user config unchanged, no release output, staging files or surviving players.\n'

@@ -220,7 +220,8 @@ select_player() {
   elif type -P pico8 >/dev/null; then console=(pico8 -run)
   elif find_mac_pico8; then :
   elif type -P FAKE08 >/dev/null; then console=(FAKE08)
-  else die 'No player found. Install PICO-8 or the FAKE-08 desktop player: https://horv.co/phase8/tools.html'
+  elif type -P cartty >/dev/null; then console=(cartty)
+  else die 'No player found. Install PICO-8, FAKE-08, or Cartty: https://horv.co/phase8/tools.html'
   fi
   # Configured paths are already absolute. Environment paths belong to caller.
   if [[ ${console[0]} == */* && ${console[0]} != /* ]]; then console[0]=$caller/${console[0]}; fi
@@ -471,6 +472,7 @@ if [[ $mode == dev-* ]]; then
     # Resolve PATH here: the watcher may launch the player from another directory.
     player=$(type -P -- "${console[0]}" && printf .)
     player=${player%$'\n.'}; [[ $player == /* ]] || player=$PWD/$player
+    if [[ $kind == other && ${player##*/} == cartty ]]; then kind=cartty; fi
     printf '%s\0' "$player" "$kind" > "$dev_dir/player"
     exit 0
   fi

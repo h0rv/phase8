@@ -168,7 +168,7 @@ run = "mise exec lua-language-server@3.19.2 github:JohnnyMorganz/luau-lsp@1.70.1
 
 [tasks.e2e]
 description = "Compile, lint, package and execute the frontend fixtures"
-run = "bash tests/e2e.sh && bash tests/to-lua.sh && bash tests/project.sh && bash tests/typescript-project.sh && bash tests/dev.sh && bash tests/dev-diagnostics.sh && ./tests/dev-display.py && bash tests/native-buttons.sh && bash tests/assets.sh && bash tests/kenney-audio.sh"
+run = "bash tests/e2e.sh && bash tests/to-lua.sh && bash tests/project.sh && bash tests/typescript-project.sh && bash tests/dev.sh && bash tests/cartty.sh && bash tests/dev-diagnostics.sh && ./tests/dev-display.py && bash tests/native-buttons.sh && bash tests/assets.sh && bash tests/kenney-audio.sh"
 
 [tasks.fake08]
 description = "Replay a generated game and an upstream cart in FAKE-08"

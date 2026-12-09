@@ -3,7 +3,7 @@
 set -eu
 export LC_ALL=C
 unset CDPATH
-usage() { printf 'Usage: phase8 dev [entry]\n'; }
+usage() { printf 'Usage: phase8 dev [--no-echo-print] [entry]\n'; }
 live=0 status_visible=0 green='' red='' dim='' reset=''
 if [[ -t 2 && ${TERM:-dumb} != dumb ]]; then
   live=1
@@ -27,6 +27,8 @@ built_status() {
   else printf '%sBuilt%s%s  %s%s/8192 tokens%s' "$green" "$reset" "${name:+ $name}" "$dim" "$tokens" "$reset" >&2; fi
   status_visible=1
 }
+echo_option=(--echo-print)
+if [[ ${1:-} == --no-echo-print ]]; then echo_option=(); shift; fi
 if [[ $# == 1 && ( $1 == --help || $1 == -h ) ]]; then usage; exit 0; fi
 [[ $# == 0 || ( $# == 1 && -n $1 ) ]] || { usage >&2; exit 2; }
 entry=${1:-}
@@ -63,10 +65,18 @@ stop_job() {
   fi
   wait "$pid" 2>/dev/null || :
 }
+cartty_pane=''
+close_cartty_pane() {
+  if [[ -n $cartty_pane ]]; then
+    tmux kill-pane -t "$cartty_pane" 2>/dev/null || :
+    cartty_pane=''
+  fi
+}
 cleanup() {
   trap '' HUP INT TERM
   stop_job "$build_pid"
   stop_job "$player_pid"
+  close_cartty_pane
   if (( status_visible )); then printf '\n' >&2; fi
   rm -rf -- "$work"
 }
@@ -180,9 +190,19 @@ prepare_pico_home() {
   done
 }
 launch_player() {
-  if [[ $active_kind != other ]]; then prepare_pico_home || die 'cannot prepare private PICO-8 preferences'; fi
+  close_cartty_pane
+  if [[ $active_kind == persistent || $active_kind == pico8 ]]; then prepare_pico_home || die 'cannot prepare private PICO-8 preferences'; fi
   stop_job "$player_pid"; player_pid=
   check_quit
+  if [[ $active_kind == cartty ]]; then
+    if [[ -n ${TMUX:-} ]]; then
+      local target=()
+      if [[ -n ${TMUX_PANE:-} ]]; then target=(-t "$TMUX_PANE"); fi
+      if cartty_pane=$(tmux split-window -d -P -F '#{pane_id}' ${target[@]+"${target[@]}"} -- "$active_player" --watch "$cart"); then return 0; fi
+    fi
+    printf 'In a second terminal, run: %q --watch %q\n' "$active_player" "$cart" >&2
+    return 0
+  fi
   set -m
   case $active_kind in
     persistent) (cd -- "$carts" && start_player "$active_player" -home "$work/pico8" -root_path "$carts" -run "$newest") & ;;
@@ -195,6 +215,12 @@ launch_player() {
 }
 check_reload() {
   local ack='' file
+  if [[ $active_kind == persistent && -s $carts/p8error.txt ]]; then
+    mv -- "$carts/p8error.txt" "$work/last-error.txt"
+    clear_status
+    printf '%sPICO-8 runtime error%s\n' "$red" "$reset" >&2
+    cat "$work/last-error.txt" >&2
+  fi
   # Forget a completed job now, rather than retaining a stale PID until the
   # next edit. Keep its group while any children of a wrapper still exist.
   if [[ -n $player_pid ]] && ! kill -0 -- "-$player_pid" 2>/dev/null; then
@@ -230,15 +256,16 @@ publish() {
   local player kind reuse=0
   run_endpoint --dev-player || return 1
   { IFS= read -r -d '' player && IFS= read -r -d '' kind; } < "$stage/player" || die 'invalid runner player metadata'
-  [[ -n $player && ( $kind == pico8 || $kind == other ) ]] || die 'unknown player type'
+  [[ -n $player && ( $kind == pico8 || $kind == other || $kind == cartty ) ]] || die 'unknown player type'
   if [[ $kind == pico8 ]]; then
     generation=$((generation+1))
     printf -v newest 'dev%08d.p8' "$generation"
-    if "${instrument[@]}" instrument "$stage/game.p8" "$carts/$newest"; then
+    if "${instrument[@]}" instrument "$stage/game.p8" "$carts/$newest" ${echo_option[@]+"${echo_option[@]}"}; then
       kind=persistent
       if [[ $active_kind == persistent && $player == "$active_player" ]] && kill -0 "$player_pid" 2>/dev/null; then reuse=1; fi
     else printf 'phase8 dev: could not prepare live reload; using player restart\n' >&2; fi
   fi
+  if [[ $kind == cartty && $active_kind == cartty && $active_player == "$player" ]]; then reuse=1; fi
   mv -f -- "$stage/game.p8" "$cart" || return 1
   active_kind=$kind; active_player=$player; awaiting=''; reloading=$reuse
   if [[ $kind == persistent ]]; then awaiting=$newest; deadline=$((SECONDS+6)); fi
