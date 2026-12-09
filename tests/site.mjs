@@ -1,9 +1,10 @@
 // node tests/site.mjs [site-directory] [preview-directory] [--metadata]
 // Pass the directory produced by scripts/site-previews.sh to check compiler output.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { runInNewContext } from 'node:vm';
 
@@ -102,7 +103,10 @@ for (const [file, { root }] of docs) {
     }
   }
   const menus = tags(root, 'nav').filter(n => n.attrs['aria-label'] === 'Documentation');
-  if (canonical.includes(file)) assert(menus.length, `${file}: missing documentation menu`);
+  if (canonical.includes(file)) {
+    assert.deepEqual(menus.map(menu => parent.get(menu).name), ['aside', 'details'], `${file}: desktop and mobile menus`);
+    assert(text(single(tags(parent.get(menus[1]), 'summary'), 'mobile menu label')).trim());
+  }
   for (const menu of menus) {
     const list = single(menu.children.filter(el => ['ul', 'ol'].includes(el.name)), `${file}: contents list`);
     function entries(list) {
@@ -185,6 +189,7 @@ for (const id of projectIds) checkRedirect(`${id}.html`, `package.html#${id}`);
 // A meta refresh cannot carry the incoming fragment. Run the redirect script
 // with an old bookmarked URL; never navigate a browser or fetch the target.
 function checkBookmark(file, hash, expected) {
+  checkLink(file, expected); // A redirect to a missing fragment is still broken.
   const location = new URL(file + hash, base);
   location.replace = location.assign = ref => { location.href = new URL(ref, location); };
   const context = { location, URL };
@@ -233,7 +238,14 @@ assert(tags(projectSection('dev'), 'pre').some(pre => text(pre).trim() === 'phas
 for (const id of ['player', 'audio', 'sprite-types']) assert(tags(projectSection(id), 'p').length, `package.html#${id}: missing explanation`);
 const fullConfig = read(new URL('../site/snippets/phase8.full.config.lua', import.meta.url));
 assert(fullConfig.split('\n').every(line => line.length <= 32), 'keep full config lines short enough for a phone');
-assert(tags(projectSection('config-reference'), 'pre').some(pre => text(pre) === fullConfig), 'package.html: missing copyable full config');
+function checkFold(details) {
+  assert(!('open' in details.attrs), 'long code starts folded');
+  const summary = single(tags(details, 'summary'), 'fold label');
+  assert.deepEqual(tags(summary, 'span').map(text), ['Show code', 'Hide code']);
+}
+const configFold = single(tags(projectSection('config-reference'), 'details'), 'long config fold');
+checkFold(configFold);
+assert.equal(text(single(tags(configFold, 'pre'), 'full config')), fullConfig);
 const runner = read(new URL('../bin/phase8-run', import.meta.url));
 const manifestTypes = read(new URL('../bindings/lua/phase8.config.d.lua', import.meta.url));
 function configKeys(tableName) {
@@ -248,33 +260,35 @@ for (const [prefix, keys] of [['', configKeys('types')], ['tools.', configKeys('
   }
 }
 const ball = docs.get('ball.html');
-assert(ball, 'missing ball.html');
-const longFiles = {
-  lua: ['bindings/lua/pico8.lua'], teal: ['bindings/teal/pico8.d.tl'], luau: ['bindings/luau/pico8.d.luau'],
-  typescript: ['bindings/typescript/pico8.d.ts', 'examples/typescript/package-lock.json'],
-};
+const commands = node => tags(node, 'pre').flatMap(pre => text(pre).trim().split('\n'));
+const entries = { pico8: 'ball.p8', lua: 'main.lua', fennel: 'main.fnl', teal: 'main.tl',
+  moonscript: 'main.moon', yuescript: 'main.yue', typescript: 'main.ts', luau: 'main.luau' };
+const example = (id, file) => read(new URL(`../examples/${id}/${file}`, import.meta.url));
+// Downloads are still public URLs, not setup steps.
+for (const file of ['bindings/lua/pico8.lua', 'bindings/teal/pico8.d.tl', 'bindings/luau/pico8.d.luau',
+  'bindings/typescript/pico8.d.ts', 'examples/typescript/package-lock.json', 'examples/typescript/package.json',
+  'examples/typescript/tsconfig.json', 'examples/teal/tlconfig.lua', 'examples/luau/darklua.json']) {
+  assert.equal(read(path.join(site, 'files', path.basename(file))), read(new URL(`../${file}`, import.meta.url)));
+}
+for (const file of ['.luarc.json', 'luarc.json', 'pico8-globals.txt', 'flsproject.fnl']) checkLink('languages.html', `files/${file}`);
+assert.deepEqual(commands(section('languages.html', 'editor')), ['phase8 editor']);
 for (const id of ['pico8', ...languages]) {
   const guide = docs.get('languages.html').ids.get(`guide-${id}`);
   assert.equal(guide?.name, 'section', `languages.html: missing guide-${id} section`);
   const prose = tags(guide, 'p');
   assert(prose.length && tags(guide, 'a').some(a => a.attrs.href === `ball.html#${id}`), `${id}: missing guide body`);
-  for (const p of prose) for (let node = p; node?.attrs; node = parent.get(node)) {
-    assert(!(node.name === 'details' && !('open' in node.attrs)) && !('hidden' in node.attrs) && node.attrs['aria-hidden'] !== 'true' && !/display\s*:\s*none|visibility\s*:\s*hidden/i.test(node.attrs.style ?? ''), `${id}: hidden guide prose`);
-  }
-  if (id === 'pico8') {
-    assert(tags(guide, 'a').some(a => a.attrs.href?.endsWith('/ball.p8')), 'native guide: missing complete cartridge');
-    continue;
-  }
-  for (const file of longFiles[id] ?? []) {
-    const name = path.basename(file);
-    const expected = read(new URL(`../${file}`, import.meta.url)).trimEnd();
-    single(tags(guide, 'details').filter(d => tags(d, 'summary').some(s => text(s).includes(name)) && tags(d, 'pre').some(p => text(p).trimEnd() === expected)), `${id}: expandable ${name}`);
-    const download = single(tags(guide, 'a').filter(a => a.attrs.download === name), `${id}: ${name} download`);
-    assert.equal(read(path.join(site, download.attrs.href)).trimEnd(), expected, `${id}: wrong ${name} download`);
-  }
-  const configFile = single(tags(guide, 'figure').filter(f => tags(f, 'figcaption').some(c => text(c) === 'phase8.config.lua')), `${id} project file`);
-  const expected = read(new URL(`../examples/${id}/phase8.config.lua`, import.meta.url));
-  assert.equal(text(single(tags(configFile, 'code'), `${id} config code`)).trimEnd(), expected.trimEnd());
+  const expected = [`phase8 init ${id}`, ...(id === 'typescript' ? ['npm ci'] : []), 'phase8 run'];
+  if (id === 'teal') expected.push('tl check main.tl');
+  if (id === 'fennel') expected.push('phase8 editor', 'fennel-ls --lint main.fnl');
+  if (id === 'luau') expected.push('phase8 editor', 'luau-lsp analyze --platform=standard --definitions=@pico8=pico8.d.luau main.luau');
+  assert.deepEqual(commands(guide), expected, `${id}: wrong starter commands or order`);
+  const entry = entries[id];
+  assert(example(id, 'phase8.config.lua').includes(`"${entry}"`), `${id}: wrong entry path`);
+  assert(tags(guide, 'code').some(el => text(el) === entry), `${id}: missing editable file`);
+  const source = example(id, entry);
+  const code = id === 'pico8' ? source.split('__lua__\n')[1] : source;
+  assert(tags(ball.ids.get(id), 'pre').some(pre => text(pre) === code), `${id}: displayed source differs from ${entry}`);
+  if (id !== 'pico8') checkBookmark(`guide-${id}.html`, '#project-file', `languages.html#guide-${id}-project-file`);
 }
 const runCommands = tags(section('languages.html', 'run'), 'pre').flatMap(pre => text(pre).split('\n'));
 for (const command of ['phase8 run', 'phase8 dev', 'phase8 build']) assert(runCommands.includes(command), `language setups: missing ${command}`);
@@ -298,6 +312,7 @@ for (const id of ['pico8', ...languages]) {
     continue;
   }
   const preview = single(tags(panel, 'details').filter(el => tags(el, 'summary').some(s => text(s).includes('game.pico.lua'))), `${id} compiled preview`);
+  checkFold(preview);
   const label = text(single(tags(preview, 'summary'), `${id} preview label`));
   checkCounts(id, label);
   const pre = single(tags(preview, 'pre'), `${id} compiled code block`);
@@ -306,7 +321,6 @@ for (const id of ['pico8', ...languages]) {
   if (previews) assert.equal(output, read(path.join(previews, `${id}.lua`)), `${id}: compiled preview differs from compiler output`);
 }
 const index = docs.get('index.html');
-assert(index, 'missing index.html');
 if (previews) {
   const snippets = tags(index.root, 'pre').flatMap(pre => tags(pre, 'code').map(text));
   for (const file of [new URL('../site/snippets/floor.lua', import.meta.url), path.join(previews, 'floor.pico.lua')]) {
@@ -314,4 +328,59 @@ if (previews) {
     assert(snippets.includes(expected), `index.html: missing verbatim ${file} snippet`);
   }
 }
+const highlighted = (node, kind) => tags(node, 'span').filter(span => span.attrs.class === kind).map(text);
+assert(highlighted(ball.ids.get('fennel'), 'kw').includes('fn'));
+assert(highlighted(ball.ids.get('typescript'), 'type').includes('number'));
+assert.deepEqual(highlighted(section('languages.html', 'guide-typescript'), 'cmd'), ['phase8', 'npm', 'phase8']);
+
+// Check the rendered layout and keyboard controls when Chrome is installed.
+// Set CHROME_BIN to require a particular browser on CI or locally.
+const chrome = process.env.CHROME_BIN || ['google-chrome', 'chromium', 'chromium-browser',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(bin => spawnSync(bin, ['--version']).status === 0);
+if (chrome) {
+  const dir = mkdtempSync(path.join(tmpdir(), 'phase8-site-'));
+  try {
+    const html = read(path.join(site, 'package.html'));
+    const base = pathToFileURL(path.resolve(site) + path.sep).href;
+    const test = `<script>
+      let copied;
+      Object.defineProperty(navigator, 'clipboard', {value: {writeText: s => {copied = s}}});
+      addEventListener('load', async () => {
+        const q = s => document.querySelector(s), visible = el => el.checkVisibility();
+        const check = (ok, msg) => { if (!ok) throw Error(msg) };
+        try {
+          const mobile = matchMedia('(max-width: 45rem)').matches;
+          check(visible(q('aside nav')) !== mobile && visible(q('.mobile-nav')) === mobile, 'responsive menus');
+          if (mobile) q('.mobile-nav summary').click();
+          const nav = q(mobile ? '.mobile-nav nav' : 'aside nav');
+          check(visible(nav) && nav.querySelector('ul ul a').getBoundingClientRect().left > nav.querySelector('[aria-current]').getBoundingClientRect().left, 'indented outline');
+          const fold = q('.file-fold'), code = fold.querySelector('pre code');
+          check(visible(fold.querySelector('.show-code')) && !visible(fold.querySelector('.hide-code')), 'closed label');
+          fold.querySelector('summary').click();
+          check(!visible(fold.querySelector('.show-code')) && visible(fold.querySelector('.hide-code')) && visible(code), 'open label');
+          for (const token of [code.querySelector('.kw'), q('pre .cmd')]) check(getComputedStyle(token).color !== getComputedStyle(token.parentElement).color, 'colored token');
+          const button = fold.querySelector('button');
+          button.scrollIntoView();
+          const rect = () => JSON.stringify(code.getBoundingClientRect());
+          button.hidden = true;
+          const before = rect();
+          button.hidden = false;
+          button.focus({preventScroll:true});
+          check(getComputedStyle(button).opacity === '1' && button.getAttribute('aria-label') === 'Copy code', 'keyboard copy control');
+          button.click(); await Promise.resolve();
+          check(copied === code.textContent && before === rect() && button.textContent === 'Copied', 'copy without shifting');
+          document.body.textContent = 'PASS '+(mobile ? 'mobile' : 'desktop');
+        } catch (err) { document.body.textContent = 'FAIL '+err; }
+      });
+    </script>`;
+    const file = path.join(dir, 'test.html');
+    writeFileSync(file, html.replace('<head>', `<head><base href="${base}">`).replace('</body>', test + '</body>'));
+    for (const [width, mode] of [[1280, 'desktop'], [480, 'mobile']]) {
+      const output = execFileSync(chrome, ['--headless', ...(process.getuid?.() === 0 ? ['--no-sandbox'] : []), '--disable-gpu', '--disable-background-networking',
+        `--user-data-dir=${dir}/profile`, `--window-size=${width},900`, '--dump-dom', pathToFileURL(file).href],
+        {encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 30000});
+      assert(output.includes(`<body>PASS ${mode}</body>`), output.match(/<body>FAIL [^<]*/)?.[0] ?? `${mode}: browser check did not finish`);
+    }
+  } finally { rmSync(dir, {recursive:true, force:true}); }
+} else console.warn('Chrome not found; skipped responsive layout and clipboard checks (set CHROME_BIN to enable).');
 console.log(`Verified ${docs.size} documents and seven compiled previews${previews ? ' against build artifacts' : ' (pass preview-directory for exact comparison)'}.`);

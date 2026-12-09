@@ -20,7 +20,7 @@ local topics = {
 }
 local descriptions = {
   index='phase8 is a Lua toolchain for PICO-8.',
-  languages='Compiler commands, project settings and console API declarations for PICO-8 games.',
+  languages='Start a PICO-8 game from a complete example in your language.',
   package='Build a PICO-8 cartridge with phase8.config.lua. Configure shrinko8 or your own processor and look up every project setting.',
   compatibility='Number formats, array indexes, library calls and cartridge size limits on PICO-8.',
   ball='Compare a bouncing ball in eight languages, with compiled Lua and token counts.',
@@ -71,29 +71,11 @@ local function source(s, filename)
   return code(table.concat(parts))
 end
 local function shell(s)
-  return code(('\n' .. escape(s)):gsub('\n([%w_.]+)', '\n<span class="cmd">%1</span>'):sub(2))
-end
-local function json(s)
-  local parts, i = {}, 1
-  while i <= #s do
-    local stop, class = i, nil
-    if s:sub(i,i) == '"' then
-      stop = i + 1
-      while stop <= #s and s:sub(stop,stop) ~= '"' do stop = stop + (s:sub(stop,stop) == '\\' and 2 or 1) end
-      class = s:match('^%s*:',stop+1) and 'json-key' or 'json-string'
-    else
-      local token = s:match('^[%a%d+%.%-]+',i)
-      if token then stop, class = i+#token-1, 'json-literal' end
-    end
-    local text = escape(s:sub(i,stop))
-    parts[#parts+1] = class and ('<span class="' .. class .. '">' .. text .. '</span>') or text
-    i = stop + 1
-  end
-  return code(table.concat(parts))
+  return code(('\n' .. escape(s)):gsub('\n([%w_.%-]+)', '\n<span class="cmd">%1</span>'):sub(2))
 end
 local function figure(name,content) return '<figure><figcaption>' .. name .. '</figcaption>' .. content .. '</figure>' end
 local function fold(name, content)
-  return '<details class="file-fold"><summary><code>' .. name .. '</code><span class="show-code">Show code</span><span class="hide-code">Hide code</span></summary>' .. content .. '</details>'
+  return '<details class="file-fold"><summary>' .. name .. ' <span class="show-code">Show code</span><span class="hide-code">Hide code</span></summary>' .. content .. '</details>'
 end
 -- The page tree and heading outline share the same {target, label, children} shape.
 local function outline(body)
@@ -137,23 +119,7 @@ local function nav(current, sections)
     end
     return '<ul>' .. table.concat(links) .. '</ul>'
   end
-  return '<nav class="doc-tree" aria-label="Documentation">' .. list(topics) .. '</nav>'
-end
-local function sequence(id)
-  local links = {}
-  local order = topics
-  for i,topic in ipairs(order) do
-    if topic[1]==id then
-      for offset=-1,1,2 do
-        local dest = order[i+offset]
-        if dest then
-          local rel,label = offset<0 and 'prev' or 'next',offset<0 and 'Previous' or 'Next'
-          links[#links+1] = ('<a rel="%s" href="%s.html">%s: %s</a>'):format(rel,dest[1],label,dest[2])
-        end
-      end
-    end
-  end
-  return #links>0 and '<nav class="sequence" aria-label="Guide pages">' .. table.concat(links) .. '</nav>' or ''
+  return '<nav aria-label="Documentation">' .. list(topics) .. '</nav>'
 end
 local page_ids = {}
 local function page(id,title,body)
@@ -172,14 +138,14 @@ local function page(id,title,body)
     '</head><body><a class="skip" href="#content">Skip to content</a>',
     '<header><a href="index.html"><img src="phase8-lockup.png" width="264" height="90" alt="phase8"></a><a href="',repo,'">GitHub repository</a></header>',
     '<div class="layout"><aside>',navigation,'</aside><details class="mobile-nav"><summary>Documentation menu</summary>',navigation,'</details>',
-    '<main id="content"><h1>',title,'</h1>',body,sequence(id),'</main></div></body></html>\n'}))
+    '<main id="content"><h1>',title,'</h1>',body,'</main></div></body></html>\n'}))
 end
 local redirects = {}
 local function old_page(old, target, default, prefix)
   redirects[#redirects+1] = {old,target,default,prefix}
 end
 local parts = {}
-require('site.guides')(function(id,title,body) parts[id] = {title,body} end,source,shell,figure,raw,previews)
+require('site.guides')(function(id,title,body) parts[id] = {title,body} end,source,shell,figure,raw,previews,fold)
 local project = {parts.package[2]}
 for _,id in ipairs({'tools','modules','assets','reference'}) do
   local part = assert(parts[id],id)
@@ -190,7 +156,23 @@ end
 page('index',table.unpack(parts.index))
 page('package',parts.package[1],table.concat(project))
 page('compatibility',table.unpack(parts.compatibility))
-require('site.languages')(page,read,code,source,shell,json,escape,out,choices,figure,fold)
+require('site.languages')(page,shell,choices)
+-- Keep previously published file URLs. The guides no longer render these files.
+for _,path in ipairs({'bindings/lua/pico8.lua','bindings/teal/pico8.d.tl',
+    'bindings/luau/pico8.d.luau','bindings/typescript/pico8.d.ts','examples/teal/tlconfig.lua',
+    'examples/typescript/package.json','examples/typescript/package-lock.json',
+    'examples/typescript/tsconfig.json','examples/luau/darklua.json'}) do
+  write('files/' .. path:match('[^/]+$'),raw(path))
+end
+local globals = {}
+for line in io.lines('bindings/api.txt') do
+  if line:match('^[%a_][%w_]*$') then globals[#globals+1] = line end
+end
+write('files/pico8-globals.txt', table.concat(globals,',') .. '\n')
+write('files/flsproject.fnl','{:extra-globals "button ' .. table.concat(globals,' ') .. '"}\n')
+for _,name in ipairs({'luarc.json','.luarc.json'}) do
+  write('files/' .. name,'{\n  "workspace.library": ["./types"],\n  "runtime.version": "Lua 5.2",\n  "runtime.builtin": {"basic": "disable"}\n}\n')
+end
 for _,g in ipairs(choices) do
   local id = 'guide-' .. g[1]
   old_page(id,'languages',id,id .. '-')
@@ -217,10 +199,10 @@ for _,g in ipairs(choices) do
   if id=='pico8' then
     content = source(assert(text:match('\n__lua__\n(.+)$'))) .. '<p>Native cartridge: ' .. count .. '. Press Ctrl+R in the PICO-8 editor to run.</p>'
   else
-    content = figure(file,source(text,file)) .. shell('phase8 run ' .. file) .. '<p><a href="languages.html#guide-' .. id .. '">' .. name .. ' setup and console API</a></p>'
+    content = figure(file,source(text,file)) .. '<p><a href="languages.html#guide-' .. id .. '">Run this ' .. name .. ' example</a>.</p>'
 
     content = content .. fold('game.pico.lua (' .. count .. ')',source(raw(previews .. '/' .. id .. '.lua')))
   end
-  examples[#examples+1] = '<section class="language" id="' .. id .. '"><h2><a href="' .. website .. '">' .. name .. '</a></h2>' .. content .. '</section>'
+  examples[#examples+1] = '<section id="' .. id .. '"><h2><a href="' .. website .. '">' .. name .. '</a></h2>' .. content .. '</section>'
 end
 page('ball','Bouncing ball', [[<p>Compare the same game in eight languages, starting with native PICO-8 Lua. The ball moves two pixels per update and bounces at either edge.</p><p>Each example includes its token count before and after minification. For setup, see <a href="languages.html">Language setup</a> and <a href="package.html#player">Choose a player</a>.</p>]] .. table.concat(examples))
