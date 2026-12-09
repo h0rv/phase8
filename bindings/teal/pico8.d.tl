@@ -84,6 +84,15 @@ end
 global pack: function(...: any): Packed
 global unpack: function<T>(items: {T}, first?: number, last?: number): T...
 
+local record Phase8Button
+   left: integer
+   right: integer
+   up: integer
+   down: integer
+   o: integer
+   x: integer
+end
+global button <const>: Phase8Button
 global btn = Overloads.button
 global btnp = Overloads.button
 global sfx: function(effect: number, channel?: number, offset?: number, length?: number): integer

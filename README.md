@@ -44,7 +44,7 @@ Start a development session:
 phase8 dev
 ```
 
-Define callbacks such as `_draw` at the top level of the entry file. See the [project guide](https://horv.co/phase8/package.html#project) for build settings and the [reload guide](https://horv.co/phase8/package.html#dev) for working without a project file.
+Define callbacks such as `_draw` at the top level of the entry file. Use [button names](https://horv.co/phase8/package.html#buttons) to read input without typing PICO-8 glyphs. See the [project guide](https://horv.co/phase8/package.html#project) for build settings and the [reload guide](https://horv.co/phase8/package.html#dev) for working without a project file.
 
 ## Sprites and sound
 

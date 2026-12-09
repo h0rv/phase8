@@ -6,6 +6,14 @@ Phase8 translates syntax and the library calls listed in the [spec](SPEC.md). It
 
 [The language examples](../examples/) cover Lua, Teal, Fennel, MoonScript, YueScript, TypeScriptToLua and Luau with darklua. All seven starters run in FAKE-08. That verifies the shown programs, not every language feature or library. TypeScript code must not rely on browser or Node APIs. The Luau example lowers type annotations and compound assignments to standard Lua; it does not convert Luau bytecode or provide Roblox engine services.
 
+## Button names in compiled Lua
+
+Use `btn(button.left)` for `btn(0)`. The six names `left`, `right`, `up`, `down`, `o` and `x` stand for the numbers 0 through 5 in that order. You can use them anywhere you need a number. `button["left"]` also works. The names are case sensitive, even with `--lowercase`. The compiler does not create a `button` table, so you cannot assign to a named button, pass `button` itself to a function, or look up a name computed at runtime.
+
+A local named `button` remains yours. If you declare `global button` or assign directly to the global `button` at the top level, the compiler leaves that namespace alone throughout that file, including in functions defined before the assignment. This choice is per file. If another module supplies your game's global `button`, declare `global button` in each file that uses it. Assigning to `button.left` alone does not declare a namespace.
+
+Phase8 also resolves button names when building native `.pico.lua` and `.p8` entries. For native syntax it uses shrinko8 to distinguish the built-in names from local variables. Numeric and glyph button arguments still work without conversion. Opening an unbuilt source cart directly in PICO-8 does not define `button`.
+
 ## Numbers
 
 PICO-8 uses signed 16.16 fixed point numbers. The smallest positive step is `1/65536`. On the pinned z8lua runtime, `32767 + 1` wraps to `-32768`, `1 >> 1` is `0.5`, and `-2 >> 1` is `-1`. Use `x // 2` in the source when you want floor division rather than a bit shift. phase8 warns for `32767 + 1`, but not when the same values come from variables. To cap an integer score, check `score < 32767` before incrementing it.

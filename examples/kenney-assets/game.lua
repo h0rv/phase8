@@ -9,17 +9,17 @@ end
 
 local function _update()
   if found == #chests then
-    if btnp(4) then
+    if btnp(button.o) then
       music(-1)
       _init()
     end
     return
   end
 
-  if btnp(0) and x > 0 then x = x - 1 end
-  if btnp(1) and x < 7 then x = x + 1 end
-  if btnp(2) and y > 0 then y = y - 1 end
-  if btnp(3) and y < 5 then y = y + 1 end
+  if btnp(button.left) and x > 0 then x = x - 1 end
+  if btnp(button.right) and x < 7 then x = x + 1 end
+  if btnp(button.up) and y > 0 then y = y - 1 end
+  if btnp(button.down) and y < 5 then y = y + 1 end
 
   for i = 1, #chests do
     local chest = chests[i]

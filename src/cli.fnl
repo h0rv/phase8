@@ -64,7 +64,7 @@
   (local (ok _ status) (input:close))
   (when (not ok) (os.exit (or status 1)))
   (if (= lang :fnl)
-      (print (.. "{:extra-globals \"" (console-globals)
+      (print (.. "{:extra-globals \"button " (console-globals)
                  (if (> (length fields) 0) " sprites" "") "\"}"))
       (> (length fields) 0)
       (let [lua? (or (= lang :lua) (= lang :moon) (= lang :yue))]
@@ -87,7 +87,12 @@
                  :luau "}"
                  _ "---@type Phase8Sprites\nsprites = nil")))))
 
-(if (and (= 1 (length arg)) (= (. arg 1) :types))
+(if (and (= 2 (length arg)) (= (. arg 1) :--native-probe))
+    (let [(ok result) (pcall (. (require :src.native) :probe) (. arg 2))]
+      (if ok (io.write result) (do
+                                 (io.stderr:write result "\n")
+                                 (os.exit 1))))
+    (and (= 1 (length arg)) (= (. arg 1) :types))
     (render-sprite-types)
     (and (= 1 (length arg)) (or (= (. arg 1) "--help") (= (. arg 1) "-h")))
     (print usage)

@@ -309,12 +309,6 @@ JS
 compile_entry() {
   local project name lua=$work/main.lua search_root emitted
   project=${entry%/*}; project=${project:-/}; search_root=$project; name=${entry##*/}
-  if [[ $entry == *.[pP][iI][cC][oO].[lL][uU][aA] ]]; then
-    [[ -z ${compiler_flags[0]:-} ]] || die 'compiler options cannot be used with a native .pico.lua entry'
-    native=true
-    cp "$entry" "$generated"
-    return
-  fi
   case ${name##*.} in
     lua) lua=$entry ;;
     tl) (cd "$project" && run_tool "$tool_tl" gen --gen-target 5.3 --gen-compat off "./$name" -o "$lua") ;;
@@ -341,6 +335,40 @@ shrinko8() {
   elif type -P shrinko8 >/dev/null; then run_tool shrinko8 "$@"
   elif command -v uv >/dev/null; then uv tool run --from shrinko shrinko8 "$@"
   else die 'shrinko8 not found; install it with: uv tool install shrinko'; fi
+}
+compile_native() {
+  local include script=$helper_dir/phase8-native.py
+  if [[ $entry == *.p8 ]]; then
+    [[ -z $cartridge || $cartridge -ef $entry ]] || die 'a .p8 entry is already its own base cartridge'
+    cartridge=$entry
+    cart_sections extract "$entry" "$generated"
+  else
+    [[ -z ${compiler_flags[0]:-} ]] || die 'compiler options cannot be used with a native .pico.lua entry'
+    cp "$entry" "$generated"
+  fi
+  # Most native carts need neither includes nor constants. One byte search
+  # bypasses the compiler, parser, and all auxiliary files in that case.
+  LC_ALL=C grep -Fq -e button -e '#include' "$generated" || return 0
+  phase8 --native-probe "$generated" > "$work/probe"
+  if grep -qx include "$work/probe"; then
+    shrinko8 "$entry" "$generated"
+    if [[ $mode == dev-build ]]; then
+      shrinko8 --list-includes "$entry" > "$work/includes"
+      while IFS= read -r include; do
+        [[ -n $include ]] || continue
+        [[ $include == /* ]] || include=$PWD/$include
+        printf '%s\0' "$include" >> "$dev_dir/watch"
+      done < "$work/includes"
+    fi
+    phase8 --native-probe "$generated" > "$work/probe"
+  fi
+  if [[ -s $work/probe ]]; then
+    [[ -f $script ]] || script=$helper_dir/../scripts/phase8-native.py
+    # Use the configured shrinko8's parser, but not its text cart codec:
+    # round-tripping through that codec would re-encode native glyph bytes.
+    : > "$work/empty.lua"
+    PYTHONDONTWRITEBYTECODE=1 shrinko8 "$work/empty.lua" "$work/ignored.lua" -s "$script" --script-args "$entry" "$generated" "$work/probe"
+  fi
 }
 asset_import() {
   local script=$helper_dir/phase8-assets.py
@@ -436,23 +464,9 @@ fi
 [[ -f $entry ]] || die "entry not found: $entry"
 if [[ $mode == explicit ]]; then select_player; fi
 native=false
-if [[ $entry == *.p8 && $mode != explicit ]]; then
-  [[ -z $cartridge || $cartridge -ef $entry ]] || die 'a .p8 entry is already its own base cartridge'
-  cartridge=$entry
-fi
-if [[ $mode == dev-build && ( $entry == *.p8 || $entry == *.pico.lua ) ]]; then
+if [[ $entry == *.p8 || $entry == *.[pP][iI][cC][oO].[lL][uU][aA] ]]; then
   native=true
-  shrinko8 "$entry" "$generated"
-  shrinko8 --list-includes "$entry" > "$work/includes"
-  while IFS= read -r include; do
-    [[ -n $include ]] || continue
-    [[ $include == /* ]] || include=$PWD/$include
-    printf '%s\0' "$include" >> "$dev_dir/watch"
-  done < "$work/includes"
-elif [[ $entry == *.p8 && $mode != explicit ]]; then
-  native=true
-  cart_sections extract "$entry" "$generated"
-  if grep -Eq '^[[:blank:]]*#include[[:blank:]]' "$generated"; then shrinko8 "$entry" "$generated"; fi
+  compile_native
 else
   compile_entry
 fi

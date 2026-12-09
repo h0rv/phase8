@@ -42,8 +42,11 @@ return function(page, read, code, source, shell, json, escape, out, choices, fig
   setup.fennel = [[<p>Install <a href="https://fennel-lang.org/setup">Fennel</a> with <code>fennel</code> on your PATH.</p>]]
   entry_notes.fennel = '<p>Use named callbacks in <code>main.fnl</code>, e.g. <code>(fn _draw [] (cls 1))</code>.</p>'
   notes.fennel = [[<h3>Optional editor setup</h3><p>To lint with <a href="https://git.sr.ht/~xerool/fennel-ls">fennel-ls</a>, save these console globals beside <code>main.fnl</code>.</p>]]
-    .. file('flsproject.fnl','{:extra-globals "' .. table.concat(globals,' ') .. '"}',source)
+    .. file('flsproject.fnl','{:extra-globals "button ' .. table.concat(globals,' ') .. '"}',source)
     .. shell('fennel-ls --lint main.fnl')
+    .. [[<p>For completion after <code>button.</code>, install the Phase8 definitions for fennel-ls:</p>]]
+    .. shell('dir="${XDG_DATA_HOME:-$HOME/.local/share}/fennel-ls/docsets"\nmkdir -p "$dir"\ncurl -fsSL https://raw.githubusercontent.com/h0rv/phase8/main/bindings/fennel/phase8.lua -o "$dir/phase8.lua"')
+    .. [[<p>Add this entry inside the braces of <code>flsproject.fnl</code>, alongside <code>:extra-globals</code>:</p>]] .. source(':libraries {:phase8 true}','flsproject.fnl')
   setup.moonscript = [[<p>Install <code>moonc</code> from the <a href="https://luarocks.org/modules/leafo/moonscript">MoonScript LuaRock</a>.</p>]]
   entry_notes.moonscript = '<p>Define callbacks with <code>_draw = -&gt;</code>. Declare shared state outside the callbacks.</p>'
   setup.yuescript = [[<p>Put the <a href="https://github.com/IppClub/YueScript/releases">YueScript compiler</a> (<code>yue</code>) on your PATH. phase8 targets Lua 5.1.</p>]]

@@ -32,6 +32,9 @@ declare function map(tileX: number?, tileY: number?, x: number?, y: number?, wid
 declare mapdraw: typeof(map)
 declare tline: ((fractionBits: number) -> ()) & ((x0: number, y0: number, x1: number, y1: number, mapX: number, mapY: number, dx: number?, dy: number?, layers: number?) -> ())
 
+-- typeof keeps this declaration compatible with both Luau type solvers.
+-- The new solver infers read-only fields from table.freeze.
+declare button: typeof(table.freeze({ left = 0, right = 1, up = 2, down = 3, o = 4, x = 5 }))
 declare btn: (() -> number) & ((button: number, player: number?) -> boolean)
 declare btnp: (() -> number) & ((button: number, player: number?) -> boolean)
 declare function sfx(effect: number, channel: number?, offset: number?, length: number?): number?

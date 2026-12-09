@@ -78,6 +78,13 @@
       ((assert (load (compile main {:paths opts.paths :lowercase true})
                      "cross-module" :t env)))
       (assert (= (env._draw) 7)))
+    (save "lib/buttons.lua" "return button['x'],button.up")
+    (save "game.lua"
+          "local x=require 'buttons';button={Left=20};function _draw() return button['Left']+x end")
+    (let [env {}
+          out (compile main {:paths opts.paths :lowercase true})]
+      ((assert (load out "button ownership is per module" :t env)))
+      (assert (= (env._draw) 25) out))
     (save "lib/Upper.lua" "return 2")
     (save "game.lua"
           "local Print=require 'Upper'; function _draw() print(Print) end")

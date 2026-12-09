@@ -50,6 +50,43 @@
                                        "local function pcall(io)return pcall(io)end"]])]
     (local actual (lower source))
     (assert (= actual expected) (.. source " => " actual " != " expected)))
+  (each [_ [source expected] (ipairs [["return button.left,button.right,(button).up,button['down'],button[(\"o\")],button['\\120']"
+                                       "return 0,1,2,3,4,5"]
+                                      ["local id=button.left;return {id=button.x,[button.o]=btnp(button.up,1),btn(0)}"
+                                       "local id=0;return{id=5,[4]=btnp(2,1),btn(0)}"]
+                                      ["return not button.left or button.right..button.up^button.down"
+                                       "return not 0 or 1 .. 2^3"]
+                                      ["-- button.nope\nreturn {button='button.up'},obj.button.left"
+                                       "return{button='button.up'},obj.button.left"]
+                                      ["local button={left=button.x};button={};return button.left"
+                                       "local button={left=5};button={};return button.left"]
+                                      ["for button in f(button.o) do use(button.a) end;return button.right"
+                                       "for button in f(4)do use(button.a)end;return 1"]
+                                      ["function f(button) return button.a end;return button.up"
+                                       "function f(button)return button.a end;return 2"]
+                                      ["function f() return button.left end;button={left=9}"
+                                       "function f()return button.left end;button={left=9}"]
+                                      ["global button;function button:jump() end"
+                                       ";function button:jump()end"]])]
+    (local actual (lower source))
+    (assert (= actual expected) (.. source " => " actual)))
+  (each [_ [source message] (ipairs [["return button.Left"
+                                      "unknown named button: Left"]
+                                     ["return button['fire']"
+                                      "unknown named button: fire"]
+                                     ["return button[left]"
+                                      "static button name"]
+                                     ["return (button)"
+                                      "namespace, not a value"]
+                                     ["use(button)" "namespace, not a value"]
+                                     ["other,button.x=1,2" "cannot write"]
+                                     ["button['x']=2" "cannot write"]
+                                     ["function button.x() end" "cannot write"]
+                                     ["return button.x()"
+                                      "not a table or function"]])]
+    (local (ok err) (pcall lower source {:rename string.lower}))
+    (assert (and (not ok) (err:match "test%.lua:1:%d+: ")
+                 (err:find message 1 true)) source))
   (let [out (lower "local n=0;local t={};local function pos() n=n+1;return 1 end;local function val() return n end; table.insert(t,pos(),val());local a=table.create(pos());return t[1],n,#a")
         env {:add (fn [t v i] (table.insert t i v))}
         (value effects size) ((assert (load out "effects" :t env)))]

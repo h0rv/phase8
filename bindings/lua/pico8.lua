@@ -1,5 +1,15 @@
 ---@meta
 
+---@class (exact) Phase8Button
+---@field left 0
+---@field right 1
+---@field up 2
+---@field down 3
+---@field o 4
+---@field x 5
+---@type Phase8Button
+button = nil
+
 ---@param filename string
 ---@param breadcrumb? string
 ---@param param_str? string

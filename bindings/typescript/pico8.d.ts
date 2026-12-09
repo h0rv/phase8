@@ -69,6 +69,14 @@ declare function mset(x: number, y: number, tile: number): void;
 declare function tline(fractionBits: number): void;
 declare function tline(x0: number, y0: number, x1: number, y1: number, mx: number, my: number,
     mdx?: number, mdy?: number, layers?: number): void;
+declare const button: {
+    readonly left: 0;
+    readonly right: 1;
+    readonly up: 2;
+    readonly down: 3;
+    readonly o: 4;
+    readonly x: 5;
+};
 declare function btn(): number;
 declare function btn(button: number, player?: number): boolean;
 declare function btnp(): number;

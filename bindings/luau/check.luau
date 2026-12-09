@@ -11,7 +11,7 @@ foreach(points, function(point) line(point.x, point.y) end)
 
 local width: number = print("score", 4, 6, 7)
 local mask: number = btn()
-local pressed: boolean = btnp(1)
+local pressed: boolean = btnp(button.right)
 fset(2, fget(3))
 fset(2, 0, fget(3, 0))
 mapdraw()

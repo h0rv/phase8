@@ -80,6 +80,32 @@
     (when (and winner (< n.first winner.first)) (tset private n true)))
   (values exported private))
 
+(macro button-indices []
+  (with-open [f (assert (io.open "bindings/buttons.txt"))]
+    (collect [line (f:lines)]
+      (let [(name value) (line:match "^(%l+) (%d)$")]
+        (values name (assert (tonumber value)))))))
+
+(local buttons (button-indices))
+
+;; A chunk can supply its own global, even after defining a closure that
+;; reads it. A write to a root local of the same name is not a global write.
+(fn owns-button? [block]
+  (var shadowed false)
+  (var owned false)
+  (each [_ s (ipairs block) &until owned]
+    (local names (case s.tag
+                   (where (or :local :global)) s.names
+                   :assign s.targets
+                   :funcstmt [s.target]
+                   _ []))
+    (each [_ n (ipairs names)]
+      (when (and (= n.tag :name) (= n.name :button) (not s.method))
+        (let [kind (or s.scope s.tag)]
+          (if (= kind :local) (set shadowed true)
+              (or (= kind :global) (not shadowed)) (set owned true))))))
+  owned)
+
 (fn transform [block tokens ctx]
   (fn put [i s] (tset (. tokens i) :text s))
 
@@ -276,6 +302,25 @@
         (when (not= name id) (put k.first (.. "\"" id "\""))))
       name))
 
+  (local button-namespace {})
+  (local game-button? (owns-button? block))
+
+  (fn button-field [n mode]
+    (local k (and n.key (bare n.key)))
+    (local name (or n.name (and k (= k.tag :string) (literal k))))
+    (local id (and name (. buttons name)))
+    (local tok (. tokens (if k k.first n.last)))
+    (if (not name) (ctx.fail tok "button requires a static button name")
+        (not id) (ctx.fail tok (.. "unknown named button: " name))
+        (= mode :target) (ctx.fail tok "cannot write a button constant")
+        (or (= mode :prefix) (= mode :callee))
+        (ctx.fail tok "a button constant is a number, not a table or function")
+        (do
+          (local first (. tokens n.first))
+          (local last (. tokens n.last))
+          (when (= first.line last.end_line) (set first.end_col last.end_col))
+          (replace n.first n.last (tostring id)))))
+
   ;; Returns the qualified original name, when statically known, to its parent.
 
   (fn walk-expr [n scope ?mode]
@@ -291,23 +336,30 @@
                                     (global-id scope (ctx.rename n.name)))
                                (and (= (type binding) :string) binding)
                                (ctx.rename n.name)))
-              key)
+              (if (and (= key :button) (= binding nil) (not game-button?)
+                       (not (. scope :_ENV)))
+                  (if (= ?mode :prefix) button-namespace
+                      (ctx.fail (. tokens n.first)
+                                "button is a namespace, not a value"))
+                  key))
       (where tag (or (= tag :field) (= tag :index)))
-      (let [base (expr n.base scope :prefix)
-            name (or n.name (index-key n.key scope))
-            key (and base name (.. base "." name))]
-        (when key (check key n))
-        (if (and key (. native key))
-            (replace n.first n.last (. native key))
-            (= key :table.concat)
-            (if ctx.shims
-                (do
-                  (ctx.use_concat)
-                  (replace n.first n.last ctx.concat_name))
-                (ctx.fail (. tokens n.first) "table.concat requires --shims"))
-            n.name
-            (rename n.last n.name))
-        key)
+      (let [base (expr n.base scope :prefix)]
+        (if (= base button-namespace) (button-field n ?mode)
+            (let [name (or n.name (index-key n.key scope))
+                  key (and base name (.. base "." name))]
+              (when key (check key n))
+              (if (and key (. native key))
+                  (replace n.first n.last (. native key))
+                  (= key :table.concat)
+                  (if ctx.shims
+                      (do
+                        (ctx.use_concat)
+                        (replace n.first n.last ctx.concat_name))
+                      (ctx.fail (. tokens n.first)
+                                "table.concat requires --shims"))
+                  n.name
+                  (rename n.last n.name))
+              key)))
       :paren (expr n.expr scope ?mode)
       :call (do
               (call n scope ?mode)
@@ -387,7 +439,7 @@
       (case s.tag
         (where (or :global :local)) (declaration s scope (. stmts (+ i 1)))
         :assign (do
-                  (expressions s.targets scope)
+                  (each [_ n (ipairs s.targets)] (expr n scope :target))
                   (expressions s.values scope))
         :funcstmt (do
                     (if (= s.scope :local)
@@ -398,7 +450,7 @@
                         (do
                           (put s.first "")
                           (declare-global scope s.target))
-                        (expr s.target scope))
+                        (expr s.target scope :target))
                     (when s.method
                       (rename (+ s.target.last 2) s.method))
                     (function-body s.func scope s.method))
