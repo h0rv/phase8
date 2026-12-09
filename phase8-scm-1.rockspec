@@ -8,4 +8,4 @@ description = {
   license = 'Not specified',
 }
 dependencies = { 'lua >= 5.4, < 5.6' }
-build = { type = 'builtin', install = { bin = { phase8 = 'dist/phase8.lua', ['phase8-run'] = 'bin/phase8-run', ['phase8-dev'] = 'bin/phase8-dev', ['phase8-dev-reload.lua'] = 'scripts/dev-reload.lua' } } }
+build = { type = 'builtin', install = { bin = { phase8 = 'dist/phase8.lua', ['phase8-run'] = 'bin/phase8-run', ['phase8-dev'] = 'bin/phase8-dev', ['phase8-dev-reload.lua'] = 'scripts/dev-reload.lua', ['phase8-cart.lua'] = 'scripts/phase8-cart.lua', ['phase8-assets.py'] = 'scripts/phase8-assets.py' } } }

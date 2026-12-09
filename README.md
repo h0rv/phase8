@@ -49,6 +49,22 @@ return {
 
 From the game directory or any directory inside it, `phase8 build` writes `build/game.p8`. `phase8 run` builds and opens it. Only `entry` is required. This example uses external shrinko8 for minification and token counts. Install it once with `uv tool install shrinko`. See the [configuration reference](https://horv.co/phase8/package.html#config-reference) for all settings and custom commands.
 
+## Import PNG sprites
+
+Add an `assets` list to `phase8.config.lua`:
+
+```lua
+return {
+  entry = "main.lua",
+  assets = {
+    { name = "hero", file = "hero.png" },
+    { name = "coins", file = "coins.png", tile = 8 },
+  },
+}
+```
+
+Draw an 8 by 8 hero with `spr(sprites.hero, x, y)` or the first coin with `spr(sprites.coins[1], x, y)`. Phase8 converts the colors, packs the tiles and reloads changed PNGs during `phase8 dev`. PNG imports need Python with Pillow or uv. See the [sprite guide](https://horv.co/phase8/package.html#sprites) and the [playable Kenney Tiny Dungeon example](examples/kenney-assets).
+
 ## Package a cartridge
 
 To package compiled Lua without a project file, run [shrinko8](https://github.com/thisismypassport/shrinko8) directly:
@@ -70,10 +86,10 @@ On macOS, phase8 finds `PICO-8.app` in `~/Applications` or `/Applications`. You 
 ## Reload on save
 
 ```sh
-phase8 dev main.lua
+phase8 dev
 ```
 
-Save in your editor to rebuild and restart the game in the same PICO-8 window. For native code, use `phase8 dev main.pico.lua` or `phase8 dev game.p8`. Build errors and token counts appear in the terminal. Dev mode uses shrinko8 (`uv tool install shrinko`). See [Reload on save](https://horv.co/phase8/tools.html#dev) for Neovim and player fallback behavior.
+Like `phase8 build` and `phase8 run`, `phase8 dev` uses the entry in the nearest `phase8.config.lua`. Save in your editor to rebuild and restart the game in the same PICO-8 window. For native code, use `phase8 dev main.pico.lua` or `phase8 dev game.p8`. Build errors and token counts appear in the terminal. Dev mode uses shrinko8 (`uv tool install shrinko`). See [Reload on save](https://horv.co/phase8/tools.html#dev) for Neovim and player fallback behavior.
 
 ## Develop phase8
 

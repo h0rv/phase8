@@ -32,7 +32,7 @@ The input filename selects the source dialect. The first form reads the `__lua__
 
 ## Project builds
 
-`phase8 build` searches the current directory and its parents for the nearest `phase8.config.lua` and saves a code-only text cartridge. Relative project paths start in the directory containing that file. `phase8 run` does the same build, then opens the saved cartridge. `phase8 run FILE` uses a temporary cartridge instead and does not read the project file.
+`phase8 build` searches the current directory and its parents for the nearest `phase8.config.lua` and saves a text cartridge. Relative project paths start in the directory containing that file. `phase8 run` does the same build, then opens the saved cartridge. `phase8 run FILE` uses a temporary cartridge instead and does not read the project file.
 
 The entry extension selects the language compiler. For a TypeScript project, phase8 searches from the entry directory up to the project root for `tsconfig.json`. It searches upward for `node_modules/.bin/tstl` unless `tools.tstl` is set. The compiler can be installed at a workspace root. Install dependencies once; `build` and `run` do not invoke npm.
 
@@ -40,9 +40,39 @@ Return a Lua table, for example `return { entry = "main.fnl" }`. The [project co
 
 A project can build without a processor. When configured, a processor reads generated PICO-8 Lua and writes processed PICO-8 Lua before phase8 packages it. The shrinko8 preset runs an external executable. A custom executable receives ordinary arguments, not a shell command. A failed processor stops the build before the previous cartridge is replaced.
 
+### PNG sprites
+
+For a source entry, set `cartridge = "base.p8"` to keep that cart's asset sections and replace its code. A native `.p8` entry is its own base. Without a base, the sprite sheet starts empty. Phase8 never uses the release output as an implicit input. `phase8 build`, `phase8 run` and `phase8 dev` use these rules. `phase8 run FILE` ignores the manifest.
+
+`assets` is an optional Lua list with no gaps. Each entry names a PNG relative to the project file. Use unique names starting with a lowercase letter, followed by lowercase letters, digits or underscores. Lua keywords are not valid names.
+
+```lua
+assets = {
+  { name = "hero", file = "hero.png", at = 16 },
+  {
+    name = "tiles",
+    file = "tiles.png",
+    region = {0, 0, 32, 16},
+    tile = {16, 16},
+  },
+}
+```
+
+`region = {x, y, w, h}` selects a rectangle in pixels from the top left of the PNG. Omit it to use the whole image. Set `tile` to an integer for square tiles or `{w, h}` for rectangular tiles. Without `tile`, `sprites.hero` is a single sprite index. With `tile`, `sprites.tiles` is a list of indices in row order, left to right. Use `sprites.tiles[1]` in Lua or `sprites.tiles[0]` with a typed TypeScript array. The built cart defines `sprites` as a lexical local before the game code. No module import is needed.
+
+The sheet is 128 by 128 pixels on an 8 by 8 pixel grid. Each tile dimension must be a multiple of 8 and divide the selected region evenly. `at` pins the whole region at a sprite index (0 to 255) without wrapping. Phase8 reserves pinned regions first, then packs the remaining tiles in list order into the first free rectangles.
+
+Automatic placement skips drawn cells, flagged sprites and sprites referenced by nonzero map entries. If the base contains map rows, it also skips sprites 128 to 255 because they share memory with the lower map. An explicit collision is an error. Set `replace = true` only with `at` to overwrite protected base cells. This can change shared map data. Two imports can never overlap, even with `replace`.
+
+Pixels with alpha below 128 become transparent (palette index 0). All other pixels use the nearest RGB color among the standard palette indices 1 to 15. Distance is the sum of squared RGB differences, with the lowest index winning ties. Even opaque black maps to a nonzero index. A warning gives the number of off-palette pixels remapped and partially transparent pixels thresholded for each affected PNG.
+
+For a typed frontend, declare the shape without emitting another table. For example, in a TypeScript `.d.ts` file use `declare const sprites: { hero: number; tiles: number[] };`. In Fennel, use `sprites.hero` directly.
+
+PNG import needs Python 3.11 or later with Pillow, or uv. Code-only builds have no image tool dependency. See the [working Kenney example](../examples/kenney-assets) and its [CC0 art license](../examples/kenney-assets/License.txt).
+
 ## Development reload
 
-`phase8 dev ENTRY` builds the explicit entry using the nearest project configuration above the entry directory, if present. It watches that project (otherwise the entry directory), configured module roots and native `#include` files. It polls file metadata, including creation and removal, and waits for saves to settle. It skips dependency caches, editor swap files and the configured release cart. A text `.p8` entry keeps its asset sections. A `.pico.lua` entry does not pass through the standard Lua compiler. Compiler output and the configured Lua processor still run for source projects.
+`phase8 dev` reads `entry` from the nearest `phase8.config.lua`, just like `phase8 build` and `phase8 run`. Changing `entry` selects the new file on the next rebuild. `phase8 dev ENTRY` overrides the entry and looks for configuration above the entry directory. It watches that project (otherwise the entry directory), configured module roots and native `#include` files. It polls file metadata, including creation and removal, and waits for saves to settle. It skips dependency caches, editor swap files and the configured release cart. A text `.p8` entry keeps its asset sections. A `.pico.lua` entry does not pass through the standard Lua compiler. Compiler output and the configured Lua processor still run for source projects.
 
 For PICO-8, each successful build publishes a numbered temporary cart in a private cart root. A development-only hook polls from `_draw` or `flip()` and uses PICO-8's `load()` to switch carts. This resets Lua state, not the window. Acknowledgement means the new cart started, not that every callback succeeded. Paused carts, loops that never yield and carts too large for the hook can miss the acknowledgement. After six seconds phase8 switches that session to restarts with the clean cart. FAKE-08 and custom player commands use restarts from the outset. The temporary carts are removed when the session ends. The player uses your normal PICO-8 settings and save data. Programs that switch to sibling carts or rely on files in the normal PICO-8 cart root should also be tested outside dev mode.
 

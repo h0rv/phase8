@@ -5,6 +5,25 @@ return {
   output = "game.p8",
   -- output_dir = "dist",
 
+  -- Keep assets from a cart
+  -- cartridge = "base.p8",
+
+  -- Import PNGs in list order
+  assets = {
+    -- {
+    --   name = "hero",
+    --   file = "hero.png",
+    --   at = 16,
+    --   replace = true,
+    -- },
+    -- {
+    --   name = "tiles",
+    --   file = "tiles.png",
+    --   region = {0,0,32,16},
+    --   tile = {16, 16},
+    -- },
+  },
+
   -- Module search paths
   paths = {},
   bundle = true,

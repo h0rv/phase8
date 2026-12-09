@@ -62,8 +62,9 @@ return function(page, read, code, source, shell, json, escape, out, choices, fig
         .. '<p>Save this project file beside <code>' .. entry .. '</code>.</p>'
         .. figure('phase8.config.lua',source(read('examples/' .. id .. '/phase8.config.lua'),'phase8.config.lua'))
         .. '<p>In the entry file, define the callbacks you need at the top level. Use <code>_init</code> for startup, <code>_update</code> or <code>_update60</code> for updates, and <code>_draw</code> for drawing. phase8 makes local functions with those names available to the console. A local function in an imported module is not an entry callback.</p>'
-        .. '<h2>Run or build</h2><p>From the project directory, build <code>game.p8</code> and open it in your player:</p>' .. shell('phase8 run')
+        .. '<h2>Run, build or reload on save</h2><p>From the project directory, build <code>game.p8</code> and open it in your player:</p>' .. shell('phase8 run')
         .. '<p>To write the same <code>game.p8</code> in the project directory without opening a player, run:</p>' .. shell('phase8 build')
+        .. '<p>To rebuild and play each time you save, run:</p>' .. shell('phase8 dev')
         .. (notes[id] or '')
       if id ~= 'lua' and id ~= 'typescript' then
         body = body .. '<p>The runner compiles only the entry file; compile other ' .. name .. ' imports to <a href="modules.html">Lua modules</a> first.</p>'

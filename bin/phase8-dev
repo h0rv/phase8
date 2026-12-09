@@ -3,19 +3,22 @@
 set -eu
 export LC_ALL=C
 unset CDPATH
-usage() { printf 'Usage: phase8 dev <entry>\n'; }
+usage() { printf 'Usage: phase8 dev [entry]\n'; }
 die() { printf 'phase8 dev: %s\n' "$*" >&2; exit 1; }
-[[ ${1:-} != --help ]] || { usage; exit 0; }
-[[ $# == 1 && -n $1 ]] || { usage >&2; exit 2; }
-entry=$1
-[[ $entry == /* ]] || entry=$PWD/$entry
-[[ -f $entry ]] || die "entry not found: $entry"
+if [[ $# == 1 && ( $1 == --help || $1 == -h ) ]]; then usage; exit 0; fi
+[[ $# == 0 || ( $# == 1 && -n $1 ) ]] || { usage >&2; exit 2; }
+entry=${1:-}
+anchor=$PWD
+if [[ -n $entry ]]; then
+  [[ $entry == /* ]] || entry=$PWD/$entry
+  [[ -f $entry ]] || die "entry not found: $entry"
+  anchor=$(cd -P -- "${entry%/*}/" && printf '%s.' "$PWD"); anchor=${anchor%.}
+fi
 # Keep the original cwd for runner/tool paths supplied by the caller.
 bin=$(dirname -- "$0")
 runner=$bin/phase8-run
 if [[ -x $bin/phase8-dev-reload.lua ]]; then instrument=("$bin/phase8-dev-reload.lua")
 else instrument=(lua -E "$bin/../scripts/dev-reload.lua"); fi
-entry_dir=$(cd -P -- "${entry%/*}/" && printf '%s.' "$PWD"); entry_dir=${entry_dir%.}
 case $(uname -s) in
   Darwin) stat_args=(-L -f '%i %z %.9Fm %N') ;;
   Linux) stat_args=(-L -c '%i %s %y %n') ;;
@@ -65,8 +68,8 @@ run_endpoint() {
   return "$result"
 }
 nearest_root() {
-  local dir=$entry_dir
-  root=$entry_dir
+  local dir=$anchor
+  root=$anchor
   while :; do
     if [[ -e $dir/phase8.config.lua || -L $dir/phase8.config.lua ]]; then root=$dir; break; fi
     [[ $dir != / ]] || break
@@ -77,10 +80,11 @@ release=; paths=()
 watch_paths() {
   local path
   nearest_root
-  release=; paths=()
+  release=; watched_entry=$entry; paths=()
   if [[ -f $stage/watch ]]; then
     { IFS= read -r -d '' root || die 'missing runner project root'
       IFS= read -r -d '' release || die 'missing runner release output'
+      IFS= read -r -d '' watched_entry || die 'missing runner entry'
       while IFS= read -r -d '' path; do paths+=("$path"); done
     } < "$stage/watch"
   fi
@@ -92,9 +96,9 @@ snapshot() {
   local omit=(-samefile "$work" -prune -o)
   if [[ -n $release && -f $release ]]; then omit+=(-samefile "$release" -prune -o); fi
   # Always sample the actual entry, even when it is called game.p8 or is a symlink.
-  if [[ -f $entry ]]; then stat "${stat_args[@]}" "$entry" || return 1; fi
+  if [[ -f $watched_entry ]]; then stat "${stat_args[@]}" "$watched_entry" || return 1; fi
   # Detect an ancestor manifest being created, removed, or replaced.
-  ancestor=$entry_dir
+  ancestor=$anchor
   while :; do
     if [[ -f $ancestor/phase8.config.lua ]]; then stat "${stat_args[@]}" "$ancestor/phase8.config.lua" || return 1; break; fi
     [[ $ancestor != / ]] || break
@@ -166,9 +170,10 @@ publish() {
   if (( ! reuse )); then launch_player; fi
 }
 rebuild() {
-  printf 'phase8 dev: building %s\n' "$entry" >&2
+  printf 'phase8 dev: building %s\n' "${entry:-project}" >&2
   rm -f -- "$stage/watch" "$stage/game.p8" "$stage/player"
-  local built=0
+  local built=0 previous_entry=$watched_entry
+  touch "$work/build-start"
   if run_endpoint --dev-build && [[ -f $stage/game.p8 ]]; then built=1; fi
   # If an external #include disappeared, the failed build may not list it.
   # Keep the previous roots until its replacement can build successfully.
@@ -191,12 +196,19 @@ LUA
     cp -- "$stage/watch" "$work/last-watch"
     watch_paths
     snapshot > "$work/seen" || :
+    # The old snapshot did not cover a newly selected external entry. It may
+    # have changed (or appeared after a failed build) before this baseline.
+    if [[ $watched_entry != "$previous_entry" ]] &&
+       [[ $built == 0 || ! -f $watched_entry || $watched_entry -nt $work/build-start ]]; then pending=1; fi
   fi
   if (( built )) && publish; then :
   else printf 'phase8 dev: build or launch failed; watching for changes\n' >&2; fi
 }
 pending=0
 watch_paths
+if [[ -z $entry && ! -e $root/phase8.config.lua && ! -L $root/phase8.config.lua ]]; then
+  die 'no phase8.config.lua in the current directory or its parents; supply an entry for standalone use'
+fi
 snapshot > "$work/seen" || :
 rebuild
 printf 'phase8 dev: watching %s (Ctrl-C to stop)\n' "$root" >&2

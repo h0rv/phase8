@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build a code-only project cartridge, or play an entry without a manifest.
+# Build a project cartridge, or play an entry without a manifest.
 set -euo pipefail
 usage() { echo 'Usage: phase8-run <entry> | phase8-run --project build|run'; }
 die() { echo "phase8-run: $*" >&2; exit 1; }
@@ -32,7 +32,7 @@ local function check(key, value, kind)
     fail(key .. ' must be nonempty and contain no NUL')
   end
 end
-local types = {entry='string', output='string', output_dir='string',
+local types = {entry='string', output='string', output_dir='string', cartridge='string', assets='table',
                stats='boolean', paths='table', shims='boolean', lowercase='boolean',
                bundle='boolean', minify='boolean', lint='boolean', tools='table'}
 for key, value in pairs(config) do
@@ -63,6 +63,50 @@ local function array(key, values)
   end
   if count ~= highest then fail(key .. ' must be a dense array') end
   return ipairs(values)
+end
+if config.cartridge then
+  if not config.cartridge:match('%.p8$') then fail('cartridge must be a .p8 text file') end
+  emit('cartridge', absolute(config.cartridge))
+end
+local function integer(key, v, minimum)
+  local n = type(v) == 'number' and math.tointeger(v)
+  if not n or n < minimum then fail(key .. ' must be an integer >= ' .. minimum) end
+  return n
+end
+local function tuple(key, values, length)
+  local n = 0
+  for i in array(key, values) do n = i end
+  if n ~= length then fail(key .. ' needs ' .. length .. ' numbers') end
+  return table.unpack(values)
+end
+local names, keywords = {}, {}
+for w in ('and break do else elseif end false for function goto if in local nil not or repeat return then true until while'):gmatch('%S+') do keywords[w]=true end
+for index, a in array('assets', config.assets or {}) do
+  local label = 'assets[' .. index .. ']'
+  check(label, a, 'table')
+  for key in pairs(a) do
+    if key~='file' and key~='name' and key~='at' and key~='replace' and key~='tile' and key~='region' then fail(label .. ': unknown field ' .. tostring(key)) end
+  end
+  check(label .. '.file', a.file, 'string'); check(label .. '.name', a.name, 'string')
+  if not a.name:match('^[a-z][a-z0-9_]*$') or keywords[a.name] then fail(label .. ': invalid sprite name ' .. a.name) end
+  if names[a.name] then fail(label .. ': duplicate sprite name ' .. a.name) end
+  names[a.name] = true
+  local tw, th, x, y, w, h
+  if a.tile ~= nil then
+    if type(a.tile)=='table' then tw,th = tuple(label .. '.tile', a.tile, 2) else tw,th = a.tile,a.tile end
+    tw=integer(label .. '.tile width',tw,1); th=integer(label .. '.tile height',th,1)
+  end
+  if a.region ~= nil then
+    x,y,w,h = tuple(label .. '.region',a.region,4)
+    x=integer(label .. '.region x',x,0); y=integer(label .. '.region y',y,0)
+    w=integer(label .. '.region width',w,1); h=integer(label .. '.region height',h,1)
+  end
+  local at
+  if a.at ~= nil then at=integer(label .. '.at',a.at,0); if at>255 then fail(label .. '.at must be 0..255') end end
+  if a.replace ~= nil then check(label .. '.replace',a.replace,'boolean') end
+  if a.replace and at==nil then fail(label .. ': replace requires an explicit at index') end
+  local file=absolute(a.file); emit('asset_file',file)
+  for _,field in ipairs({a.name,file,tw or '',th or '',at or '',a.replace or false,x or '',y or '',w or '',h or ''}) do emit('asset_arg',field) end
 end
 local spec = config.processor
 local preset, command, args
@@ -119,6 +163,8 @@ LUA
           '{output}') value=$processed ;;
         esac
         processor_args+=("$value") ;;
+      asset_arg) printf '%s\0' "$value" >> "$work/assets.spec" ;;
+      asset_file) asset_files+=("$value") ;;
       flag) compiler_flags+=("$value") ;;
       *) printf -v "$key" '%s' "$value" ;;
     esac
@@ -129,6 +175,11 @@ check_output() {
   [[ $output == *.p8 ]] || die 'output must end in .p8'
   [[ ! $output -ef $entry && ! $output -ef phase8.config.lua ]] || die 'output would overwrite the entry or phase8.config.lua'
   [[ ! -e $output || -f $output ]] || die 'output is not a regular file'
+  [[ -z $cartridge || ! $output -ef $cartridge ]] || die 'output would overwrite the base cartridge'
+  local png
+  for png in ${asset_files[@]+"${asset_files[@]}"}; do
+    [[ ! $output -ef $png ]] || die "output would overwrite asset: $png"
+  done
 }
 # Resolve only executables (not shell builtins). Preserve trailing newlines.
 run_tool() {
@@ -276,6 +327,23 @@ shrinko8() {
   elif command -v uv >/dev/null; then uv tool run --from shrinko shrinko8 "$@"
   else die 'shrinko8 not found; install it with: uv tool install shrinko'; fi
 }
+asset_import() {
+  local script=$helper_dir/phase8-assets.py
+  [[ -f $script ]] || script=$helper_dir/../scripts/phase8-assets.py
+  if command -v python3 >/dev/null && python3 -P -c 'import sys, PIL.Image; sys.exit(sys.version_info < (3,11))' >/dev/null 2>&1; then
+    python3 -P "$script" prepare "$work" "$cartridge"
+  elif command -v uv >/dev/null; then
+    uv run --no-project --python '>=3.11' --with pillow python -I "$script" prepare "$work" "$cartridge"
+  else die 'PNG assets need Python 3 with Pillow or uv'; fi
+}
+cart_sections() {
+  if [[ -x $helper_dir/phase8-cart.lua ]]; then "$helper_dir/phase8-cart.lua" "$@"
+  else lua -E "$helper_dir/../scripts/phase8-cart.lua" "$@"; fi
+}
+write_cart() {
+  if [[ -n $cartridge || -n $graphics ]]; then cart_sections assemble "$cartridge" "$processed" "$graphics" "$1"
+  else { printf '%s\n' 'pico-8 cartridge // http://www.pico-8.com' 'version 42' '__lua__'; cat "$processed"; } > "$1"; fi
+}
 lines() { awk 'END {print NR}' "$1"; }
 report_lua() {
   local counts tokens n
@@ -288,6 +356,8 @@ report_lua() {
 
 mode=explicit
 caller=$PWD
+helper_dir=$(cd -- "$(dirname -- "$0")" && pwd)
+cartridge='' graphics='' asset_files=()
 entry='' output=game.p8 processor=none processor_command='' stats=false
 compiler_flags=() processor_args=()
 tool_tl=tl tool_fennel=fennel tool_moonc=moonc tool_yue=yue tool_darklua=darklua
@@ -299,7 +369,7 @@ if [[ ${1:-} == --project ]]; then
 elif [[ ${1:-} == --dev-build || ${1:-} == --dev-player ]]; then
   [[ $# == 3 && $3 == /* && -d $3 ]] || die 'expected entry and absolute dev staging directory'
   mode=${1#--}; dev_dir=$3
-  case $2 in /*) dev_entry=$2 ;; *) dev_entry=$PWD/$2 ;; esac
+  case $2 in '') dev_entry='' ;; /*) dev_entry=$2 ;; *) dev_entry=$PWD/$2 ;; esac
 else
   [[ $# == 1 ]] || { usage >&2; exit 2; }
   entry=$1
@@ -313,10 +383,15 @@ trap 'exit 1' HUP INT TERM
 generated=$work/generated.lua
 processed=$work/processed.lua
 if [[ $mode == dev-* ]]; then
-  cd -P -- "${dev_entry%/*}/"
-  dev_entry=$PWD/${dev_entry##*/}; entry_dir=$PWD
-  if find_project; then read_project; else cd -- "$entry_dir"; output=''; fi
-  entry=$dev_entry
+  if [[ -n $dev_entry ]]; then
+    cd -P -- "${dev_entry%/*}/"
+    dev_entry=$PWD/${dev_entry##*/}; entry_dir=$PWD
+    if find_project; then read_project; else cd -- "$entry_dir"; output=''; fi
+    entry=$dev_entry
+  else
+    find_project || die 'no phase8.config.lua in the current directory or its parents'
+    read_project
+  fi
   if [[ $mode == dev-player ]]; then
     select_player
     kind=other; if [[ ${console[1]:-} == -run ]]; then kind=pico8; fi
@@ -326,7 +401,9 @@ if [[ $mode == dev-* ]]; then
     printf '%s\0' "$player" "$kind" > "$dev_dir/player"
     exit 0
   fi
-  printf '%s\0' "$PWD" "$output" > "$dev_dir/watch"
+  printf '%s\0' "$PWD" "$output" "$entry" > "$dev_dir/watch"
+  if [[ -n $cartridge ]]; then printf '%s\0' "$cartridge" >> "$dev_dir/watch"; fi
+  for png in ${asset_files[@]+"${asset_files[@]}"}; do printf '%s\0' "$png" >> "$dev_dir/watch"; done
   for ((i=0; i<${#compiler_flags[@]}; i++)); do
     if [[ ${compiler_flags[i]} == --path ]]; then printf '%s\0' "${compiler_flags[i+1]}" >> "$dev_dir/watch"; fi
   done
@@ -338,6 +415,10 @@ fi
 [[ -f $entry ]] || die "entry not found: $entry"
 if [[ $mode == explicit ]]; then select_player; fi
 native=false
+if [[ $entry == *.p8 && $mode != explicit ]]; then
+  [[ -z $cartridge || $cartridge -ef $entry ]] || die 'a .p8 entry is already its own base cartridge'
+  cartridge=$entry
+fi
 if [[ $mode == dev-build && ( $entry == *.p8 || $entry == *.pico.lua ) ]]; then
   native=true
   shrinko8 "$entry" "$generated"
@@ -347,8 +428,17 @@ if [[ $mode == dev-build && ( $entry == *.p8 || $entry == *.pico.lua ) ]]; then
     [[ $include == /* ]] || include=$PWD/$include
     printf '%s\0' "$include" >> "$dev_dir/watch"
   done < "$work/includes"
+elif [[ $entry == *.p8 && $mode != explicit ]]; then
+  native=true
+  cart_sections extract "$entry" "$generated"
+  if grep -Eq '^[[:blank:]]*#include[[:blank:]]' "$generated"; then shrinko8 "$entry" "$generated"; fi
 else
   compile_entry
+fi
+if [[ -s $work/assets.spec ]]; then
+  asset_import
+  graphics=$work/graphics
+  cat "$generated" >> "$work/sprites.lua"; mv "$work/sprites.lua" "$generated"
 fi
 if [[ $stats == true ]]; then
   if [[ $native == true ]]; then report_lua 'source entry' "$entry"
@@ -370,21 +460,7 @@ if [[ $mode == dev-build ]]; then
   tokens=$(printf '%s\n' "$counts" | awk -F: '$1=="count" && $2=="input" && $3=="tokens" {print $4}')
   [[ $tokens =~ ^[0-9]+$ ]] || die 'could not count development cartridge tokens'
   staged=$(mktemp "$dev_dir/.cart.XXXXXXXX")
-  if [[ $entry == *.p8 ]]; then
-    # Replace only the Lua section. Copy graphics, sound, map and metadata as written.
-    lua -E - "$entry" "$processed" > "$staged" <<'LUA'
-local function read(path)
-  local f = assert(io.open(path, 'rb')); local text = assert(f:read('a')); f:close(); return text
-end
-local cart, code = read(arg[1]), read(arg[2])
-local _, header = cart:find('\n__lua__[ \t]*\r?\n')
-assert(header, 'missing __lua__ in text cartridge')
-local nextSection = cart:find('\n__[%w_:%.%-]+__[ \t]*[\r\n]', header)
-assert(io.write(cart:sub(1,header), code, code:sub(-1) == '\n' and '' or '\n', nextSection and cart:sub(nextSection+1) or ''))
-LUA
-  else
-    { printf '%s\n' 'pico-8 cartridge // http://www.pico-8.com' 'version 42' '__lua__'; cat "$processed"; } > "$staged"
-  fi
+  write_cart "$staged"
   mv -f "$staged" "$dev_dir/game.p8"; staged=
   printf '%s tokens / 8192\n' "$tokens"
   exit 0
@@ -400,7 +476,7 @@ else
   check_output
   staged=$(mktemp "$parent/.phase8.XXXXXXXX")
 fi
-{ printf '%s\n' 'pico-8 cartridge // http://www.pico-8.com' 'version 42' '__lua__'; cat "$processed"; } > "$staged"
+write_cart "$staged"
 if [[ $mode != explicit ]]; then
   mv -f "$staged" "$output"
   staged=
