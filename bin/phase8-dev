@@ -113,7 +113,7 @@ snapshot() {
     # Transient stat errors during a save settle before the debounced build.
   done
 }
-active_player='' active_kind='' generation=0 newest='' awaiting='' deadline=0
+active_player='' active_kind='' generation=0 newest='' awaiting='' deadline=0 reloading=0
 launch_player() {
   stop_job "$player_pid"; player_pid=
   check_quit
@@ -144,11 +144,18 @@ check_reload() {
       if [[ $file != "$carts/$newest" ]]; then rm -f -- "$file"; fi
     done
   elif (( SECONDS >= deadline )); then
-    # A paused cart, runtime error, or nonstandard loop may never poll. Do
-    # not repeatedly relaunch an unresponsive player while nothing changes.
-    printf 'phase8 dev: reload not acknowledged; switching to player restart\n' >&2
-    awaiting=''; active_kind=pico8
-    launch_player
+    if (( reloading )); then
+      # The old cart may have crashed before it could load the fixed code.
+      printf 'phase8 dev: reload not acknowledged; restarting the latest development cart\n' >&2
+      reloading=0
+      launch_player
+      deadline=$((SECONDS+6))
+    else
+      # Even a fresh launch missed the hook. Try the unmodified cart once.
+      printf 'phase8 dev: startup not acknowledged; using the clean cart until the next save\n' >&2
+      awaiting=''; active_kind=pico8
+      launch_player
+    fi
   fi
 }
 publish() {
@@ -156,7 +163,7 @@ publish() {
   run_endpoint --dev-player || return 1
   { IFS= read -r -d '' player && IFS= read -r -d '' kind; } < "$stage/player" || die 'invalid runner player metadata'
   [[ -n $player && ( $kind == pico8 || $kind == other ) ]] || die 'unknown player type'
-  if [[ $kind == pico8 && ( $active_kind != pico8 || $player != "$active_player" ) ]]; then
+  if [[ $kind == pico8 ]]; then
     generation=$((generation+1))
     printf -v newest 'dev%08d.p8' "$generation"
     if "${instrument[@]}" instrument "$stage/game.p8" "$carts/$newest"; then
@@ -165,7 +172,7 @@ publish() {
     else printf 'phase8 dev: could not prepare live reload; using player restart\n' >&2; fi
   fi
   mv -f -- "$stage/game.p8" "$cart" || return 1
-  active_kind=$kind; active_player=$player; awaiting=''
+  active_kind=$kind; active_player=$player; awaiting=''; reloading=$reuse
   if [[ $kind == persistent ]]; then awaiting=$newest; deadline=$((SECONDS+6)); fi
   if (( ! reuse )); then launch_player; fi
 }
