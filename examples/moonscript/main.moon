@@ -8,5 +8,5 @@ _update = ->
   dx = -dx if math.abs(x - 64) >= 56
 
 _draw = ->
-  cls 1
-  circfill x, 64, 3, 10
+  cls palette.dark_blue
+  circfill x, 64, 3, palette.yellow

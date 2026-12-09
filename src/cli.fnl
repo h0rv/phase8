@@ -1,7 +1,7 @@
 (local {: compile} (require :src.bundler))
 (local {: convert} (require :src.importer))
 (local usage
-       "usage: phase8 <entry.lua> [-o <out.lua>] [--path <dir>] [--shims] [--lowercase] [--no-bundle]\n       phase8 <cart.p8|source.pico.lua> [-o <out.lua>]\n       phase8 --to-lua <source.lua> [-o <out.lua>]\n       phase8 init LANGUAGE\n       phase8 editor\n       phase8 build\n       phase8 types\n       phase8 run [entry]\n       phase8 dev [entry]")
+       "usage: phase8 <entry.lua> [-o <out.lua>] [--path <dir>] [--shims] [--lowercase] [--no-bundle]\n       phase8 <cart.p8|source.pico.lua> [-o <out.lua>]\n       phase8 --to-lua <source.lua> [-o <out.lua>]\n       phase8 init LANGUAGE\n       phase8 completions SHELL\n       phase8 editor\n       phase8 build\n       phase8 types\n       phase8 run [entry]\n       phase8 dev [entry]")
 
 (fn die [msg] (error (.. "phase8:1:1: error: " msg) 0))
 (fn main [args]
@@ -65,7 +65,7 @@
   (when (not ok) (os.exit (or status 1)))
   (when editor? (print lang))
   (if (= lang :fnl)
-      (print (.. "{:extra-globals \"button screen " (console-globals)
+      (print (.. "{:extra-globals \"button screen palette " (console-globals)
                  (if (> (length fields) 0) " sprites" "") "\"}"))
       (> (length fields) 0)
       (let [lua? (or (= lang :lua) (= lang :moon) (= lang :yue))]
@@ -92,6 +92,18 @@
     (let [data (. (require :src.resources) (. arg 2))]
       (when (not data) (os.exit 1))
       (assert (io.write data)))
+    (= (. arg 1) :completions)
+    (let [shell (. arg 2)
+          file (case shell :bash "completions/phase8.bash" :zsh "completions/_phase8"
+                 :fish "completions/phase8.fish")
+          help "Usage: phase8 completions bash|zsh|fish"]
+      (if (and (= (length arg) 2) file)
+          (assert (io.write (. (require :src.resources) file)))
+          (and (= (length arg) 2) (or (= shell :-h) (= shell :--help)))
+          (print help)
+          (do
+            (io.stderr:write help "\n")
+            (os.exit 2))))
     (or (= (. arg 1) :init) (= (. arg 1) :editor))
     (let [init? (= (. arg 1) :init)
           language (. arg 2)

@@ -1,0 +1,36 @@
+#compdef phase8
+
+local -a subcommands help
+subcommands=(init editor build types run dev completions)
+help=('(- *)-h[Show help]' '(- *)--help[Show help]')
+
+if (( CURRENT > 2 )); then
+  case $words[2] in
+    init|completions|run|dev|editor|build|types)
+      (( CURRENT == 3 )) || return 1
+      local cmd=$words[2]
+      shift words
+      (( CURRENT-- ))
+      case $cmd in
+        init) _arguments $help '1:language:(lua pico8 teal fennel moonscript yuescript typescript luau)' ;;
+        completions) _arguments $help '1:shell:(bash zsh fish)' ;;
+        run|dev) _arguments $help '1:entry:_files' ;;
+        *) _arguments $help ;;
+      esac
+      return ;;
+    -h|--help) return 1 ;;
+  esac
+fi
+
+local -a entries
+entries=('files:entry:_files')
+if (( CURRENT == 2 )); then
+  entries+=('commands:command:compadd -a subcommands')
+else
+  help=()
+fi
+_arguments $help '-o[Write output to file]:output:_files' \
+  '*--path[Add module search directory]:directory:_path_files -/' \
+  '--shims[Include shims]' '--lowercase[Lowercase identifiers]' \
+  '--no-bundle[Skip bundling]' '--to-lua[Convert to Lua]' \
+  '1:entry:_alternative $entries'

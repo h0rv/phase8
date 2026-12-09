@@ -9,7 +9,7 @@ return function(page, shell, choices)
     typescript = 'Install <a href="https://nodejs.org/en/download">Node.js with npm</a>. Install the project dependencies after creating the example.',
     luau = 'Install <a href="https://darklua.com/docs/installation/">darklua</a> to compile Luau to Lua. Roblox services are not available on PICO-8.',
   }
-  local sections = {[[<h2 id="setup">Start a project</h2><p><a href="index.html#install">Install phase8</a> and choose a language below. Run its commands in an empty directory. You get a complete bouncing ball game in that directory. To play it, <a href="package.html#player">install a player</a>.</p>]]}
+  local sections = {[[<h2 id="setup">Start a project</h2><p><a href="index.html#install">Install phase8</a> and choose a language below. Run its commands in an empty directory. The game can use <a href="package.html#buttons">button names</a>, <a href="package.html#palette">palette colors</a> and <a href="package.html#screen">screen dimensions</a> without imports when built with phase8. To play it, <a href="package.html#player">install a player</a>.</p>]]}
   for _,g in ipairs(choices) do
     local id, name, entry = table.unpack(g)
     local anchor = 'guide-' .. id

@@ -46,8 +46,12 @@ function f(screen) return screen.unknown end
 LUA
 phase8 build
 { cat header; printf '%s\n' 'function size() return 128 .. 128--[[note]] end' 'function f(screen) return screen.unknown end'; } | cmp - game.p8
+# Palette-only input lowers to numbers while preserving native calls and locals.
+printf '%s\n' 'color(n)' 'pal(palette.black,(palette)["dark_blue"])' 'local palette={custom=palette.peach}' 'color(palette.custom)' > main.pico.lua
+phase8 build
+{ cat header; printf '%s\n' 'color(n)' 'pal(0,1)' 'local palette={custom=15}' 'color(palette.custom)'; } | cmp - game.p8
 # A game-owned global opts out even for earlier closures, but only by name.
-for spec in 'screen button.x 5' 'button screen.width 128'; do
+for spec in 'screen button.x 5' 'button screen.width 128' 'palette screen.height 128' 'button palette.dark_gray 5'; do
   read -r owned field value <<< "$spec"
   printf 'function f() return %s.custom,%s end\n%s={}\n' "$owned" "$field" "$owned" > main.pico.lua
   phase8 build
@@ -58,6 +62,11 @@ while IFS='|' read -r code message; do
   if phase8 build > log 2>&1; then printf 'unexpected success: %s\n' "$code" >&2; exit 1; fi
   grep -Fq "$message" log
 done <<'CASES'
+return palette.Red|unknown palette field: Red
+return palette[k]|palette requires a static field name
+return palette|namespace, not a value
+palette.peach=1|cannot write a palette constant
+return palette.orange()|not a table or function
 return screen.Width|unknown screen field: Width
 return screen[k]|requires a static
 return screen|namespace, not a value
@@ -68,6 +77,6 @@ CASES
 # No shrinko8 invocation for comments, strings, glyph identifiers, or a
 # field called button. An include inside a long string is not a directive.
 config main.pico.lua ',tools={shrinko8="/no-such-shrinko8"}'
-printf '%s\n' 'printh([=[' '#include missing.lua' 'button.x screen.width]=])' 'obj.button.x=1 -- button.left' 'obj.screen.height=1 // screen.width' 'printh("screen.height")' 'btn(⬅️)' > main.pico.lua
+printf '%s\n' 'printh([=[' '#include missing.lua' 'button.x screen.width]=])' 'obj.button.x=1 -- button.left' 'obj.screen.height=1 // screen.width' 'printh("screen.height palette.red")' 'obj.palette.red=1 // palette.black' 'btn(⬅️)' > main.pico.lua
 phase8 build; cat header main.pico.lua | cmp - game.p8
-printf 'Native button and screen checks passed.\n'
+printf 'Native button, screen, and palette checks passed.\n'

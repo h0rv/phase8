@@ -14,6 +14,8 @@ const uri = `${rootUri}/main.fnl`;
 const cases = [
   ['button', '(btn button.)', ['down', 'left', 'o', 'right', 'up', 'x']],
   ['screen', '(printh screen.)', ['height', 'width']],
+  ['palette', '(color palette.)', ['black', 'dark_blue', 'dark_purple', 'dark_green', 'brown', 'dark_gray', 'light_gray', 'white',
+    'red', 'orange', 'yellow', 'green', 'blue', 'lavender', 'pink', 'peach']],
 ];
 try {
   mkdirSync(bin);
@@ -42,7 +44,7 @@ try {
     const replies = server.stdout.split(/Content-Length: \d+\r\n\r\n/).filter(Boolean).map(JSON.parse);
     const completion = replies.find(reply => reply.id === 2).result;
     const labels = (completion.items ?? completion).map(item => item.label).filter(label => label.startsWith(`${namespace}.`));
-    assert.deepEqual(labels.sort(), names.map(name => `${namespace}.${name}`));
+    assert.deepEqual(labels.sort(), names.map(name => `${namespace}.${name}`).sort());
   }
 } finally {
   rmSync(work, { recursive: true, force: true });

@@ -72,7 +72,8 @@ elif [[ $mode == editor && $# == 1 ]]; then
     fnl)
       data=${XDG_DATA_HOME:-${HOME:?set HOME or XDG_DATA_HOME}/.local/share}
       [[ $data == /* ]] || fail 'expected an absolute Fennel data directory'
-      stage "$data/fennel-ls/docsets/phase8.lua" bindings/fennel/phase8.lua
+      docset=$data/fennel-ls/docsets/phase8.lua
+      stage "$docset" bindings/fennel/phase8.lua; managed --
       stage flsproject.fnl
       sed 's/^{/{:libraries {:phase8 true} /' "$work/types" > "$file"; managed ';;' ;;
     luau)
@@ -112,7 +113,9 @@ for i in "${!targets[@]}"; do
     if cmp -s "$work/$i" "$path"; then continue; fi
     # A starter already has the exact shipped Teal environment. Teal can
     # load only one, so extend that copy but never a user-edited one.
-    if { [[ $path == pico8.d.tl && -f $work/teal-base ]] && cmp -s "$work/teal-base" "$path"; } ||
+    # Before the docset had a generated header, two versions shipped without one.
+    if [[ $path == "${docset:-}" && $(cksum < "$path") =~ ^(1454948574\ 786|3336280237\ 1187)$ ]] ||
+       { [[ $path == pico8.d.tl && -f $work/teal-base ]] && cmp -s "$work/teal-base" "$path"; } ||
        { [[ -n ${markers[i]:-} ]] && unmodified "$path" "${markers[i]}"; }; then
       tmp=$(mktemp "${path}.XXXXXXXX")
       if ! cp "$work/$i" "$tmp" || ! mv -f "$tmp" "$path"; then rm -f "$tmp"; fail "could not update $path"; fi

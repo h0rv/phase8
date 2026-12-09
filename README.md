@@ -6,11 +6,13 @@ Phase8 builds a PICO-8 cartridge from Lua, Fennel, Teal, MoonScript, YueScript, 
 
 ## Build your first cart
 
-Install Git and LuaRocks for Lua 5.4 or 5.5. Install phase8 and put the LuaRocks bin directory on your PATH:
+Install with Homebrew:
 
 ```sh
-luarocks install https://raw.githubusercontent.com/h0rv/phase8/main/phase8-scm-1.rockspec
+brew install h0rv/tap/phase8
 ```
+
+Homebrew installs Lua and the Bash, Zsh and Fish completions. For an existing LuaRocks setup, see the [installation guide](https://horv.co/phase8/#install).
 
 Create a Lua game and build it:
 
@@ -36,7 +38,7 @@ uv tool install shrinko
 phase8 dev
 ```
 
-For optional editor definitions, run `phase8 editor` from your project. You do not need it to build or play.
+`button.left`, `palette.red` and `screen.width` compile to numbers without an import. Run `phase8 editor` for completion in your game source. Shell completion for the CLI is separate.
 
 ## Sprites and sound
 

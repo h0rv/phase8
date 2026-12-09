@@ -3,7 +3,8 @@
 (macro inventory []
   (local lines [])
   (each [ns path (pairs {:button "bindings/buttons.txt"
-                         :screen "bindings/screen.txt"})]
+                         :screen "bindings/screen.txt"
+                         :palette "bindings/palette.txt"})]
     (with-open [f (assert (io.open path))]
       (each [line (f:lines)] (table.insert lines (.. ns " " line "\n")))))
   (table.sort lines)
@@ -50,7 +51,8 @@
             (if start
                 (do
                   (local word (text:sub i stop))
-                  (when (and (or (= word :button) (= word :screen))
+                  (when (and (or (= word :button) (= word :screen)
+                                 (= word :palette))
                              (not= prev ".") (not= prev ":"))
                     (set candidate true))
                   (set i (+ stop 1))

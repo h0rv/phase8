@@ -16,6 +16,26 @@ button = nil
 ---@type Phase8Screen
 screen = nil
 
+---@class (exact) Phase8Palette
+---@field black 0
+---@field dark_blue 1
+---@field dark_purple 2
+---@field dark_green 3
+---@field brown 4
+---@field dark_gray 5
+---@field light_gray 6
+---@field white 7
+---@field red 8
+---@field orange 9
+---@field yellow 10
+---@field green 11
+---@field blue 12
+---@field lavender 13
+---@field pink 14
+---@field peach 15
+---@type Phase8Palette
+palette = nil
+
 ---@param filename string
 ---@param breadcrumb? string
 ---@param param_str? string

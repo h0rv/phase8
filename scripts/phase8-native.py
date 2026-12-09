@@ -80,7 +80,7 @@ def preprocess_main(*, args, **_):
             field = "button" if ns == "button" else "field"
             fail(key, f"{ns} requires a static {field} name")
         if name not in ids:
-            label = "named button" if ns == "button" else "screen field"
+            label = "named button" if ns == "button" else f"{ns} field"
             fail(key, f"unknown {label}: {name}")
         if expr.assignment:
             fail(key, f"cannot write a {ns} constant")

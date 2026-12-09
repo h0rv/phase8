@@ -78,6 +78,12 @@
                                        "function f()return screen.bad,5 end;screen={}"]
                                       ["function f() return button.bad,screen.width end;button={}"
                                        "function f()return button.bad,128 end;button={}"]
+                                      ["return palette.black,palette.dark_blue,palette.dark_purple,palette.dark_green,palette.brown,palette.dark_gray,palette.light_gray,palette.white,palette.red,palette.orange,palette.yellow,palette.green,palette.blue,palette.lavender,palette.pink,(palette)['peach']"
+                                       "return 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15"]
+                                      ["local palette={tint=palette.red};color(n);pal(palette.tint,2)"
+                                       "local palette={tint=8};color(n);pal(palette.tint,2)"]
+                                      ["function f() return palette.custom,screen.width end;palette={}"
+                                       "function f()return palette.custom,128 end;palette={}"]
                                       ["global button;function button:jump() end"
                                        ";function button:jump()end"]])]
     (local actual (lower source))
@@ -88,6 +94,16 @@
                                       "unknown named button: fire"]
                                      ["return button[left]"
                                       "static button name"]
+                                     ["return palette.Red"
+                                      "unknown palette field: Red"]
+                                     ["return palette[k]"
+                                      "palette requires a static field name"]
+                                     ["return palette"
+                                      "namespace, not a value"]
+                                     ["palette.red=1"
+                                      "cannot write a palette constant"]
+                                     ["return palette.red()"
+                                      "not a table or function"]
                                      ["return screen.Width"
                                       "unknown screen field: Width"]
                                      ["return screen[key]" "requires a static"]

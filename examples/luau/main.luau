@@ -14,6 +14,6 @@ local function _update()
 end
 
 local function _draw()
-  cls(1)
-  circfill(x, 64, 3, 10)
+  cls(palette.dark_blue)
+  circfill(x, 64, 3, palette.yellow)
 end

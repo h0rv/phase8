@@ -4,6 +4,10 @@ set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 cli=${1:?supply the absolute path to the installed phase8}
 export PATH="${cli%/*}:$PATH"
+for shell in bash zsh fish; do
+  script="phase8.$shell"; [[ $shell != zsh ]] || script=_phase8
+  "$cli" completions "$shell" | cmp - "$repo/completions/$script"
+done
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 export XDG_DATA_HOME="$work/editor data" PHASE8_PLAYER="$work/player" PHASE8_BALL_DRIVER="$repo/tests/fixtures/ball-driver.lua"
 cat > "$PHASE8_PLAYER" <<'SH'

@@ -13,7 +13,22 @@ local function button(name, value)
    return constant('button.' .. name, value, 'Button ID ' .. value .. '.')
 end
 
+local palette = {}
+local colors = {
+   'black', 'dark_blue', 'dark_purple', 'dark_green', 'brown', 'dark_gray', 'light_gray', 'white',
+   'red', 'orange', 'yellow', 'green', 'blue', 'lavender', 'pink', 'peach',
+}
+for index = 1, #colors do
+   local name = colors[index]
+   palette[name] = constant('palette.' .. name, index - 1, 'Color index ' .. (index - 1) .. '.')
+end
+
 return {
+   palette = {
+      binding = 'palette',
+      metadata = {['fls/itemKind'] = 'Module', ['fnl/docstring'] = 'Default PICO-8 colors.'},
+      fields = palette,
+   },
    screen = {
       binding = 'screen',
       metadata = {['fls/itemKind'] = 'Module', ['fnl/docstring'] = 'Screen dimensions in pixels.'},

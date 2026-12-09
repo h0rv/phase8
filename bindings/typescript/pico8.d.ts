@@ -81,6 +81,24 @@ declare const screen: {
     readonly width: 128;
     readonly height: 128;
 };
+declare const palette: {
+    readonly black: 0;
+    readonly dark_blue: 1;
+    readonly dark_purple: 2;
+    readonly dark_green: 3;
+    readonly brown: 4;
+    readonly dark_gray: 5;
+    readonly light_gray: 6;
+    readonly white: 7;
+    readonly red: 8;
+    readonly orange: 9;
+    readonly yellow: 10;
+    readonly green: 11;
+    readonly blue: 12;
+    readonly lavender: 13;
+    readonly pink: 14;
+    readonly peach: 15;
+};
 declare function btn(): number;
 declare function btn(button: number, player?: number): boolean;
 declare function btnp(): number;

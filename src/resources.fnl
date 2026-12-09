@@ -22,7 +22,10 @@
                            "bindings/fennel/phase8.lua"
                            "bindings/luau/pico8.d.luau"
                            "bindings/teal/pico8.d.tl"
-                           "bindings/typescript/pico8.d.ts"])]
+                           "bindings/typescript/pico8.d.ts"
+                           "completions/phase8.bash"
+                           "completions/_phase8"
+                           "completions/phase8.fish"])]
       (with-open [f (assert (io.open path :rb))]
         (tset files path (f:read :a))))
     files))

@@ -11,7 +11,7 @@ ln -s "$root/dist/phase8.lua" "$work/bin/phase8"
 export PATH="$work/bin:$root/bin:$PATH"
 fail() { printf 'buttons (%s): %s\n' "$ext" "$*" >&2; exit 1; }
 
-# The cartridge gets native console functions, but deliberately no button or screen table.
+# Give the cartridge native console functions, but no constant tables.
 cat > "$work/driver.lua" <<'LUA'
 local calls = {}
 local function record(name, ...)
@@ -26,9 +26,12 @@ end
 function btn(...) record('btn', ...); return false end
 function btnp(...) record('btnp', ...); return false end
 function printh(...) record('printh', ...) end
+function color(...) record('color', ...) end
 dofile(arg[1])
 local actual = table.concat(calls, ',')
-assert(actual == 'btn:0,btn:1,btn:2,btn:3,btn:4,btn:5,btn:3,btnp:5:1,printh:4,printh:128,printh:128', actual)
+local expected = 'btn:0,btn:1,btn:2,btn:3,btn:4,btn:5,btn:3,btnp:5:1,printh:4,printh:128,printh:128'
+for i = 0, 15 do expected = expected .. ',color:' .. i end
+assert(actual == expected, actual)
 LUA
 
 # Emit idiomatic calls for the frontend. printh tests a free constant outside
@@ -42,31 +45,29 @@ call() {
     *) printf '%s(%s)\n' "$fn" "$*" ;;
   esac
 }
+# Use an explicitly typed local when the frontend supports it.
+constant_call() {
+  local fn=$1 ns=$2 name=$3 value=$4
+  case $ext in
+    ts)   printf 'const %s: %s = %s.%s;\n' "$name" "$value" "$ns" "$name" ;;
+    tl)   printf 'local %s: integer = %s.%s\n' "$name" "$ns" "$name" ;;
+    luau) printf 'local %s: number = %s.%s\n' "$name" "$ns" "$name" ;;
+    *) call "$fn" "$ns.$name"; return ;;
+  esac
+  call "$fn" "$name"
+}
 source_calls() {
   local field
   for field in left right up down o x; do call btn "button.$field"; done
   call btn 3
   call btnp button.x 1
   call printh button.o
-  # Require the declared types as well as the runtime values.
-  local field_type
-  case $ext in
-    ts)   field_type=128 ;;
-    tl)   field_type=integer ;;
-    luau) field_type=number ;;
-    *)    field_type='' ;;
-  esac
-  for field in width height; do
-    if [[ -n $field_type ]]; then
-      if [[ $ext == ts ]]; then
-        printf 'const %s: %s = screen.%s;\n' "$field" "$field_type" "$field"
-      else
-        printf 'local %s: %s = screen.%s\n' "$field" "$field_type" "$field"
-      fi
-      call printh "$field"
-    else
-      call printh "screen.$field"
-    fi
+  for field in width height; do constant_call printh screen "$field" 128; done
+  local index=0
+  for field in black dark_blue dark_purple dark_green brown dark_gray light_gray white \
+               red orange yellow green blue lavender pink peach; do
+    constant_call color palette "$field" "$index"
+    index=$((index + 1))
   done
   case $ext in fnl) printf 'nil\n';; moon|yue) printf 'return\n';; esac
 }
@@ -91,8 +92,8 @@ for ext in lua fnl moon yue tl ts luau pico.lua p8; do
   esac
   phase8 build
   extract > cart.lua
-  if grep -Eq '(^|[^[:alnum:]_])(button|screen)([^[:alnum:]_]|$)|[{}]' cart.lua; then
-    fail 'generated Lua still references button or screen or constructs a table'
+  if grep -Eq '(^|[^[:alnum:]_])(button|screen|palette)([^[:alnum:]_]|$)|[{}]' cart.lua; then
+    fail 'generated Lua still references a constant namespace or constructs a table'
   fi
   z8lua -E "$work/driver.lua" cart.lua || fail 'incorrect native calls'
 
@@ -107,4 +108,4 @@ for ext in lua fnl moon yue tl ts luau pico.lua p8; do
       done ;;
   esac
 done
-printf 'Button and screen frontend checks passed.\n'
+printf 'Button, screen and palette frontend checks passed.\n'

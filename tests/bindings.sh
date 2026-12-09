@@ -32,4 +32,4 @@ done < names
 npm ci --silent --ignore-scripts
 npx --no-install tstl
 tl check main.tl
-fennel --globals-only "math,$(paste -sd, names)" --compile "$root/examples/fennel/main.fnl" > main.lua
+fennel --globals-only "math,palette,$(paste -sd, names)" --compile "$root/examples/fennel/main.fnl" > main.lua

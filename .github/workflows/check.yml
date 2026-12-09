@@ -21,6 +21,11 @@ jobs:
           mise exec -- bash tests/starters.sh "$RUNNER_TEMP/rocks/bin/phase8"
           mise exec -- bash tests/editor-setup.sh "$RUNNER_TEMP/rocks/bin/phase8"
       - run: mise run check
+      - name: Complete commands in Bash, Zsh and Fish
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y expect zsh fish
+          bash tests/completions.sh bash zsh fish
       - run: mise run e2e
       - run: mise run editor-check
       - name: Verify the Lua 5.5 host

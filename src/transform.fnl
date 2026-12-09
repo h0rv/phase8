@@ -83,12 +83,13 @@
 (macro fields [path]
   (with-open [f (assert (io.open path))]
     (collect [line (f:lines)]
-      (let [(name value) (line:match "^(%l+) (%d+)$")]
+      (let [(name value) (line:match "^([%l_]+) (%d+)$")]
         (values name (assert (tonumber value)))))))
 
 (local namespaces
        {:button {:name :button :fields (fields "bindings/buttons.txt")}
-        :screen {:name :screen :fields (fields "bindings/screen.txt")}})
+        :screen {:name :screen :fields (fields "bindings/screen.txt")}
+        :palette {:name :palette :fields (fields "bindings/palette.txt")}})
 
 ;; A chunk can supply its own global, even after defining a closure that
 ;; reads it. A write to a root local of the same name is not a global write.
@@ -316,10 +317,10 @@
         (ctx.fail tok
                   (if (= ns.name :button)
                       "button requires a static button name"
-                      "screen requires a static field name"))
+                      (.. ns.name " requires a static field name")))
         (not id)
         (ctx.fail tok (.. (if (= ns.name :button) "unknown named button: "
-                              "unknown screen field: ")
+                              (.. "unknown " ns.name " field: "))
                           name))
         (= mode :target)
         (ctx.fail tok (.. "cannot write a " ns.name " constant"))

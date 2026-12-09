@@ -14,6 +14,6 @@ function _update(): void {
 }
 
 function _draw(): void {
-    cls(1);
-    circfill(x, 64, 3, 10);
+    cls(palette.dark_blue);
+    circfill(x, 64, 3, palette.yellow);
 }

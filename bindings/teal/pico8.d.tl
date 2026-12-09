@@ -98,6 +98,25 @@ local record Phase8Screen
    height: integer
 end
 global screen <const>: Phase8Screen
+local record Phase8Palette
+   black: integer
+   dark_blue: integer
+   dark_purple: integer
+   dark_green: integer
+   brown: integer
+   dark_gray: integer
+   light_gray: integer
+   white: integer
+   red: integer
+   orange: integer
+   yellow: integer
+   green: integer
+   blue: integer
+   lavender: integer
+   pink: integer
+   peach: integer
+end
+global palette <const>: Phase8Palette
 global btn = Overloads.button
 global btnp = Overloads.button
 global sfx: function(effect: number, channel?: number, offset?: number, length?: number): integer
