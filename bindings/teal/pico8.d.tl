@@ -112,7 +112,7 @@ global poke2 = poke
 global poke4 = poke
 global memcpy: function(dest: number, src: number, length: number)
 global memset: function(dest: number, byte: number, length: number)
-global reload: function(dest?: number, src?: number, length?: number, filename?: string)
+global reload: function(dest?: number, src?: number, length?: number, filename?: string): integer
 global cstore = reload
 
 global abs: function(x: number): number

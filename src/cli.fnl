@@ -1,7 +1,7 @@
 (local {: compile} (require :src.bundler))
 (local {: convert} (require :src.importer))
 (local usage
-       "usage: phase8 <entry.lua> [-o <out.lua>] [--path <dir>] [--shims] [--lowercase] [--no-bundle]\n       phase8 <cart.p8|source.pico.lua> [-o <out.lua>]\n       phase8 --to-lua <source.lua> [-o <out.lua>]\n       phase8 build\n       phase8 types\n       phase8 run [entry]\n       phase8 dev [entry]")
+       "usage: phase8 <entry.lua> [-o <out.lua>] [--path <dir>] [--shims] [--lowercase] [--no-bundle]\n       phase8 <cart.p8|source.pico.lua> [-o <out.lua>]\n       phase8 --to-lua <source.lua> [-o <out.lua>]\n       phase8 init LANGUAGE\n       phase8 editor\n       phase8 build\n       phase8 types\n       phase8 run [entry]\n       phase8 dev [entry]")
 
 (fn die [msg] (error (.. "phase8:1:1: error: " msg) 0))
 (fn main [args]
@@ -55,7 +55,7 @@
   (with-open [f (assert (io.open "bindings/api.txt"))]
     (table.concat (icollect [line (f:lines)] (line:match "^[%a_][%w_]*$")) " ")))
 
-(fn render-sprite-types []
+(fn render-sprite-types [editor?]
   (local input (assert (io.popen "phase8-run --type-fields" :r)))
   (local lang (input:read :l))
   (local fields (icollect [line (input:lines)]
@@ -63,6 +63,7 @@
                     [name (= shape :array)])))
   (local (ok _ status) (input:close))
   (when (not ok) (os.exit (or status 1)))
+  (when editor? (print lang))
   (if (= lang :fnl)
       (print (.. "{:extra-globals \"button " (console-globals)
                  (if (> (length fields) 0) " sprites" "") "\"}"))
@@ -87,13 +88,35 @@
                  :luau "}"
                  _ "---@type Phase8Sprites\nsprites = nil")))))
 
-(if (and (= 2 (length arg)) (= (. arg 1) :--native-probe))
+(if (and (= 2 (length arg)) (= (. arg 1) :--project-resource))
+    (let [data (. (require :src.resources) (. arg 2))]
+      (when (not data) (os.exit 1))
+      (assert (io.write data)))
+    (or (= (. arg 1) :init) (= (. arg 1) :editor))
+    (let [init? (= (. arg 1) :init)
+          language (. arg 2)
+          help (if init?
+                   "Usage: phase8 init LANGUAGE (lua, pico8, teal, fennel, moonscript, yuescript, typescript, luau)"
+                   "Usage: phase8 editor")]
+      (if (and (= (length arg) 2) (or (= language "-h") (= language "--help")))
+          (print help)
+          (and init? (= (length arg) 2) (language:match "^[a-z0-9]+$"))
+          (let [(ok _ status) (os.execute (.. "phase8-project init " language))]
+            (os.exit (if ok 0 (or status 1))))
+          (and (not init?) (= (length arg) 1))
+          (let [(ok _ status) (os.execute "phase8-project editor")]
+            (os.exit (if ok 0 (or status 1))))
+          (do
+            (io.stderr:write help "\n")
+            (os.exit 2))))
+    (and (= 2 (length arg)) (= (. arg 1) :--native-probe))
     (let [(ok result) (pcall (. (require :src.native) :probe) (. arg 2))]
       (if ok (io.write result) (do
                                  (io.stderr:write result "\n")
                                  (os.exit 1))))
-    (and (= 1 (length arg)) (= (. arg 1) :types))
-    (render-sprite-types)
+    (and (= 1 (length arg))
+         (or (= (. arg 1) :types) (= (. arg 1) :--editor-types)))
+    (render-sprite-types (= (. arg 1) :--editor-types))
     (and (= 1 (length arg)) (or (= (. arg 1) "--help") (= (. arg 1) "-h")))
     (print usage)
     (and (= 2 (length arg)) (or (= (. arg 2) :--help) (= (. arg 2) :-h))

@@ -1,6 +1,6 @@
 # Phase8 compiler reference
 
-Phase8 compiles standard Lua source to PICO-8 Lua (also called P8 Lua). The compiler is written in Fennel. The [standalone build](../dist/phase8.lua) runs on Lua 5.4 or 5.5 without Fennel or native extensions. The compiler produces unminified source; it does not package sprites, sounds or other cartridge data.
+Phase8 compiles standard Lua source to PICO-8 Lua (also called P8 Lua). The compiler is written in Fennel. The [standalone build](../dist/phase8.lua) runs on Lua 5.4 or 5.5 without Fennel or native extensions. Compiling a Lua file writes unminified code. Use `phase8 build` to package that code with sprites or sounds.
 
 ## Commands
 
@@ -28,15 +28,17 @@ phase8 game.pico.lua -o main.lua
 phase8 --to-lua raw.lua -o main.lua
 ```
 
-The input filename selects the source dialect. The first form reads the `__lua__` section of a text cartridge. The other forms take raw PICO-8 Lua. Conversion targets standard Lua syntax, keeps console API names and does not execute the input. Use an expanded text source rather than a PNG cartridge or `#include` directive. Lua’s arithmetic still uses Lua numbers, not the console’s fixed-point format.
+The input filename selects the source dialect. The first form reads the `__lua__` section of a text cartridge. The other forms take raw PICO-8 Lua. Conversion targets standard Lua syntax, keeps console API names and does not execute the input. Use an expanded text source rather than a PNG cartridge or `#include` directive. The converted code uses the host's Lua numbers, not PICO-8 fixed point arithmetic.
 
 ## Project builds
+
+Run `phase8 init LANGUAGE` in a new directory to create a game with its project file. Use `lua`, `pico8`, `teal`, `fennel`, `moonscript`, `yuescript`, `typescript` or `luau`. The [language guide](https://horv.co/phase8/languages.html) lists the required compilers. For an existing game, write `phase8.config.lua` yourself, for example `return { entry = "main.fnl" }`.
 
 `phase8 build` searches the current directory and its parents for the nearest `phase8.config.lua` and saves a text cartridge. Relative project paths start in the directory containing that file. `phase8 run` does the same build, then opens the saved cartridge. `phase8 run FILE` uses a temporary cartridge instead and does not read the project file.
 
 The entry extension selects the language compiler. For a TypeScript project, phase8 searches from the entry directory up to the project root for `tsconfig.json`. It searches upward for `node_modules/.bin/tstl` unless `tools.tstl` is set. The compiler can be installed at a workspace root. Install dependencies once; `build` and `run` do not invoke npm.
 
-Return a Lua table, for example `return { entry = "main.fnl" }`. The [project configuration reference](https://horv.co/phase8/package.html#config-reference) lists every field, its default and the available tool overrides.
+The [project configuration reference](https://horv.co/phase8/package.html#config-reference) lists every field, its default and the available tool overrides.
 
 A project can build without a processor. When configured, a processor reads generated PICO-8 Lua and writes processed PICO-8 Lua before phase8 packages it. The shrinko8 preset runs an external executable. A custom executable receives ordinary arguments, not a shell command. A failed processor stops the build before the previous cartridge is replaced.
 
@@ -66,7 +68,7 @@ Automatic placement skips drawn cells, flagged sprites and sprites referenced by
 
 Pixels with alpha below 128 become transparent (palette index 0). All other pixels use the nearest RGB color among the standard palette indices 1 to 15. Distance is the sum of squared RGB differences, with the lowest index winning ties. Even opaque black maps to a nonzero index. A warning gives the number of off-palette pixels remapped and partially transparent pixels thresholded for each affected PNG.
 
-To print editor declarations for the configured entry language, run this from the project:
+Run `phase8 editor` from the project for optional editor setup. To print sprite declarations for the configured entry language instead, use:
 
 ```sh
 phase8 types
@@ -78,11 +80,9 @@ PNG import needs Python 3.11 or later with Pillow, or uv. Code-only builds have 
 
 ## Development reload
 
-`phase8 dev` reads `entry` from the nearest `phase8.config.lua`, just like `phase8 build` and `phase8 run`. Changing `entry` selects the new file on the next rebuild. `phase8 dev ENTRY` overrides the entry and looks for configuration above the entry directory. It watches that project (otherwise the entry directory), configured module roots and native `#include` files. It polls file metadata, including creation and removal, and waits for saves to settle. It skips dependency caches, editor swap files and the configured release cart. A text `.p8` entry keeps its asset sections. A `.pico.lua` entry does not pass through the standard Lua compiler. Compiler output and the configured Lua processor still run for source projects.
+`phase8 dev` watches the project containing `phase8.config.lua`. Changing `entry` selects the new file on the next rebuild. `phase8 dev ENTRY` overrides `entry` and looks for configuration above that file. Without a project it watches the entry directory. The watcher also tracks configured module directories and native `#include` files. It skips dependency caches, editor swap files and the release cart.
 
-For PICO-8, each successful build publishes a numbered temporary cart in a private cart root. A development-only hook polls from `_draw` or `flip()` and uses PICO-8's `load()` to switch carts. This resets Lua state, not the window. Acknowledgement means the new cart started, not that every callback succeeded. Paused carts, loops that never yield and carts too large for the hook can miss the acknowledgement. After six seconds without a reload acknowledgement, phase8 restarts the newest development cart. Once it starts, later saves use the same window again. If a fresh launch also misses its acknowledgement, phase8 runs the clean cart for that build and retries live reload on the next save. FAKE-08 and custom player commands use restarts from the outset. The temporary carts are removed when the session ends. The player uses your normal PICO-8 settings and save data. Programs that switch to sibling carts or rely on files in the normal PICO-8 cart root should also be tested outside dev mode.
-
-On licensed PICO-8 0.2.7, replacing the running cartridge did not trigger a reload with `-watch`. In a `serial()` probe, channel `0x806` read an initial byte from `-i` and `0x807` echoed it through `-o`; a byte appended to the regular input file after EOF was not received. This is why phase8 does not use a growing input file as a reload signal. Unlike [jspicl's reload method](https://github.com/jspicl/jspicl/blob/main/packages/docs/reference/cli.md), the cart does not reserve a persistent data slot. Neither keyboard simulation nor window activation is required.
+On PICO-8, a hook in `_draw` or `flip()` loads each new cart in the same window. Reloading resets Lua state. If the game stops drawing or yielding, phase8 can restart the player. FAKE-08 and custom players restart on every successful build. Development carts use a temporary directory. Test games that load sibling carts with `phase8 run` as well.
 
 ## Standard Lua source syntax
 

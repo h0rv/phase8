@@ -1,23 +1,28 @@
 // Run with `node tests/fennel-button.mjs` and fennel-ls on PATH.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const work = mkdtempSync(join(tmpdir(), 'phase8-fennel-button-'));
-const options = { cwd: work, env: { ...process.env, XDG_DATA_HOME: work }, encoding: 'utf8', timeout: 10000 };
+const bin = join(work, 'bin');
+const options = { cwd: work, env: { ...process.env, XDG_DATA_HOME: work, PATH: `${bin}:${process.env.PATH}` }, encoding: 'utf8', timeout: 10000 };
 const rootUri = pathToFileURL(work).href;
 const uri = `${rootUri}/main.fnl`;
 const text = '(btn button.)';
 const names = ['down', 'left', 'o', 'right', 'up', 'x'];
 try {
-  const docsets = join(work, 'fennel-ls', 'docsets');
-  mkdirSync(docsets, { recursive: true });
-  copyFileSync(new URL('../bindings/fennel/phase8.lua', import.meta.url), join(docsets, 'phase8.lua'));
-  for (const globals of ['btn', 'btn button']) {
-    writeFileSync(join(work, 'flsproject.fnl'), `{:libraries {:phase8 true} :extra-globals "${globals}"}`);
+  mkdirSync(bin);
+  for (const [name, path] of Object.entries({phase8: 'dist/phase8.lua', 'phase8-run': 'bin/phase8-run', 'phase8-project': 'scripts/phase8-project'})) {
+    symlinkSync(new URL(`../${path}`, import.meta.url), join(bin, name));
+  }
+  for (const args of [['init', 'fennel'], ['editor']]) {
+    const setup = spawnSync('phase8', args, options);
+    assert.equal(setup.status, 0, setup.stderr);
+  }
+  {
     const messages = [
       { id: 1, method: 'initialize', params: { processId: null, rootUri, capabilities: {}, workspaceFolders: [{ uri: rootUri, name: 'game' }] } },
       { method: 'initialized', params: {} },
@@ -35,7 +40,7 @@ try {
     const replies = server.stdout.split(/Content-Length: \d+\r\n\r\n/).filter(Boolean).map(JSON.parse);
     const completion = replies.find(reply => reply.id === 2).result;
     const labels = (completion.items ?? completion).map(item => item.label).filter(label => label.startsWith('button.'));
-    assert.deepEqual(labels.sort(), names.map(name => `button.${name}`), globals);
+    assert.deepEqual(labels.sort(), names.map(name => `button.${name}`));
   }
 } finally {
   rmSync(work, { recursive: true, force: true });

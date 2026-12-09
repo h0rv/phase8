@@ -12,5 +12,6 @@
     "noImplicitGlobalVariables": true,
     "luaLibImport": "require-minimal"
   },
-  "files": ["pico8.d.ts", "main.ts"]
+  "files": ["pico8.d.ts"],
+  "include": ["**/*.ts"]
 }

@@ -82,8 +82,8 @@ declare function poke2(address: number, value: number, ...: number): ()
 declare function poke4(address: number, value: number, ...: number): ()
 declare function memcpy(destination: number, source: number, bytes: number): ()
 declare function memset(address: number, value: number, bytes: number): ()
-declare function reload(destination: number?, source: number?, bytes: number?, filename: string?): ()
-declare function cstore(destination: number?, source: number?, bytes: number?, filename: string?): ()
+declare function reload(destination: number?, source: number?, bytes: number?, filename: string?): number
+declare function cstore(destination: number?, source: number?, bytes: number?, filename: string?): number
 declare function cartdata(id: string): boolean
 declare function dget(index: number): number
 declare function dset(index: number, value: number): ()
