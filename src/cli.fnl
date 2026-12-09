@@ -65,7 +65,7 @@
   (when (not ok) (os.exit (or status 1)))
   (when editor? (print lang))
   (if (= lang :fnl)
-      (print (.. "{:extra-globals \"button " (console-globals)
+      (print (.. "{:extra-globals \"button screen " (console-globals)
                  (if (> (length fields) 0) " sprites" "") "\"}"))
       (> (length fields) 0)
       (let [lua? (or (= lang :lua) (= lang :moon) (= lang :yue))]

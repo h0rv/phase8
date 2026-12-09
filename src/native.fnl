@@ -1,8 +1,13 @@
 ;; This probe never rewrites code. Skip comments, strings, and member names
 ;; before asking shrinko8 to resolve actual references and scopes.
-(macro button-inventory []
-  (with-open [f (assert (io.open "bindings/buttons.txt"))]
-    (f:read :a)))
+(macro inventory []
+  (local lines [])
+  (each [ns path (pairs {:button "bindings/buttons.txt"
+                         :screen "bindings/screen.txt"})]
+    (with-open [f (assert (io.open path))]
+      (each [line (f:lines)] (table.insert lines (.. ns " " line "\n")))))
+  (table.sort lines)
+  (table.concat lines))
 
 (fn scan [text]
   (var i 1)
@@ -44,8 +49,9 @@
           (let [(start stop) (text:find "^[%w_\030\031\128-\255]+" i)]
             (if start
                 (do
-                  (when (and (= (text:sub i stop) :button) (not= prev ".")
-                             (not= prev ":"))
+                  (local word (text:sub i stop))
+                  (when (and (or (= word :button) (= word :screen))
+                             (not= prev ".") (not= prev ":"))
                     (set candidate true))
                   (set i (+ stop 1))
                   (set prev :word))
@@ -53,7 +59,7 @@
                   (set prev (if (or (= pair "..") (= pair "::")) pair c))
                   (set i (+ i (length prev)))))))))
   (if includes "include\n"
-      candidate (button-inventory)
+      candidate (inventory)
       ""))
 
 (fn probe [path]

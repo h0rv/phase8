@@ -66,6 +66,18 @@
                                        "function f(button)return button.a end;return 2"]
                                       ["function f() return button.left end;button={left=9}"
                                        "function f()return button.left end;button={left=9}"]
+                                      ["return screen.width,(screen)['height'],not screen.height or screen.width..button.x"
+                                       "return 128,128,not 128 or 128 .. 5"]
+                                      ["return {screen='screen.width'},obj.screen.height -- screen.bad"
+                                       "return{screen='screen.width'},obj.screen.height"]
+                                      ["local screen={w=screen.width};return screen.bad,button.x"
+                                       "local screen={w=128};return screen.bad,5"]
+                                      ["function f(screen) return screen.bad end;return screen.height"
+                                       "function f(screen)return screen.bad end;return 128"]
+                                      ["function f() return screen.bad,button.x end;screen={}"
+                                       "function f()return screen.bad,5 end;screen={}"]
+                                      ["function f() return button.bad,screen.width end;button={}"
+                                       "function f()return button.bad,128 end;button={}"]
                                       ["global button;function button:jump() end"
                                        ";function button:jump()end"]])]
     (local actual (lower source))
@@ -76,6 +88,16 @@
                                       "unknown named button: fire"]
                                      ["return button[left]"
                                       "static button name"]
+                                     ["return screen.Width"
+                                      "unknown screen field: Width"]
+                                     ["return screen[key]" "requires a static"]
+                                     ["return screen" "namespace, not a value"]
+                                     ["screen.height=2"
+                                      "cannot write a screen constant"]
+                                     ["return screen.width()"
+                                      "not a table or function"]
+                                     ["return screen.width.x"
+                                      "not a table or function"]
                                      ["return (button)"
                                       "namespace, not a value"]
                                      ["use(button)" "namespace, not a value"]

@@ -10,6 +10,12 @@
 ---@type Phase8Button
 button = nil
 
+---@class (exact) Phase8Screen
+---@field width 128
+---@field height 128
+---@type Phase8Screen
+screen = nil
+
 ---@param filename string
 ---@param breadcrumb? string
 ---@param param_str? string

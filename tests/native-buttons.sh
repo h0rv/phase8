@@ -39,9 +39,35 @@ printf '#include nested.lua\nprinth(button.left)\nbtn(⬅️)\n' > main.pico.lua
 config main.pico.lua
 phase8-run --dev-build main.pico.lua "$PWD/dev"
 for marker in 'btn(5)' 'printh(button.left)' 'btn(⬅️)'; do grep -Fq "$marker" dev/game.p8; done
+# Screen-only input must reach the bridge even without a button or include.
+cat > main.pico.lua <<'LUA'
+function size() return(screen).width..screen--[[note]]["height"]end
+function f(screen) return screen.unknown end
+LUA
+phase8 build
+{ cat header; printf '%s\n' 'function size() return 128 .. 128--[[note]] end' 'function f(screen) return screen.unknown end'; } | cmp - game.p8
+# A game-owned global opts out even for earlier closures, but only by name.
+for spec in 'screen button.x 5' 'button screen.width 128'; do
+  read -r owned field value <<< "$spec"
+  printf 'function f() return %s.custom,%s end\n%s={}\n' "$owned" "$field" "$owned" > main.pico.lua
+  phase8 build
+  { cat header; printf 'function f() return %s.custom,%s end\n%s={}\n' "$owned" "$value" "$owned"; } | cmp - game.p8
+done
+while IFS='|' read -r code message; do
+  printf '%s\n' "$code" > main.pico.lua
+  if phase8 build > log 2>&1; then printf 'unexpected success: %s\n' "$code" >&2; exit 1; fi
+  grep -Fq "$message" log
+done <<'CASES'
+return screen.Width|unknown screen field: Width
+return screen[k]|requires a static
+return screen|namespace, not a value
+screen.height=1|cannot write a screen constant
+return screen.width()|not a table or function
+return screen.height.x|not a table or function
+CASES
 # No shrinko8 invocation for comments, strings, glyph identifiers, or a
 # field called button. An include inside a long string is not a directive.
 config main.pico.lua ',tools={shrinko8="/no-such-shrinko8"}'
-printf '%s\n' 'printh([=[' '#include missing.lua' 'button.x]=])' 'obj.button.x=1 -- button.left' 'btn(⬅️)' > main.pico.lua
+printf '%s\n' 'printh([=[' '#include missing.lua' 'button.x screen.width]=])' 'obj.button.x=1 -- button.left' 'obj.screen.height=1 // screen.width' 'printh("screen.height")' 'btn(⬅️)' > main.pico.lua
 phase8 build; cat header main.pico.lua | cmp - game.p8
-printf 'Native button checks passed.\n'
+printf 'Native button and screen checks passed.\n'

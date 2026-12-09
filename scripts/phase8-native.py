@@ -24,10 +24,10 @@ def fail(node, message):
     raise SystemExit(f"{loc.path}:{loc.line + 1}:{loc.col + 1}: error: {message}")
 
 
-def free_button(node):
+def free_namespace(node, namespaces):
     return (
         node.type == NodeType.var
-        and node.name == "button"
+        and node.name in namespaces
         and node.kind == VarKind.global_
         and node.env_var.scope.depth == -1  # not inside a user-declared _ENV
     )
@@ -44,40 +44,52 @@ def preprocess_main(*, args, **_):
         root, errors = parse(source, tokens)
     if errors:
         raise SystemExit("\n".join(map(str, errors)))
-    ids = dict(line.split() for line in Path(inventory).read_text().splitlines())
+    namespaces: dict[str, dict[str, str]] = {}
+    for line in Path(inventory).read_text().splitlines():
+        namespace, name, value = line.split()
+        namespaces.setdefault(namespace, {})[name] = value
     # Match the compiler: a top-level assignment declares a game-owned global.
     for stmt in root.stmts:
-        if stmt.type == NodeType.assign and any(map(free_button, stmt.targets)):
-            return
-        if stmt.type == NodeType.function and stmt.target and free_button(stmt.target):
-            return
+        if stmt.type == NodeType.assign:
+            targets = stmt.targets
+        elif stmt.type == NodeType.function and stmt.target:
+            targets = [stmt.target]
+        else:
+            continue
+        for target in targets:
+            if free_namespace(target, namespaces):
+                del namespaces[target.name]
 
     edits = []
 
     def visit(node):
-        if not free_button(node):
+        if not free_namespace(node, namespaces):
             return
+        ns = node.name
+        ids = namespaces[ns]
         base = outer_group(node)
         expr = base.parent
         if expr.type not in (NodeType.member, NodeType.index) or expr.child is not base:
-            fail(node, "button is a namespace, not a value")
+            fail(node, f"{ns} is a namespace, not a value")
         key = ungroup(expr.key)
         if expr.type == NodeType.member:
             name = key.name
         elif key.type == NodeType.const and isinstance(key.token.parsed_value, str):
             name = key.token.parsed_value
         else:
-            fail(key, "button requires a static button name")
+            field = "button" if ns == "button" else "field"
+            fail(key, f"{ns} requires a static {field} name")
         if name not in ids:
-            fail(key, f"unknown named button: {name}")
+            label = "named button" if ns == "button" else "screen field"
+            fail(key, f"unknown {label}: {name}")
         if expr.assignment:
-            fail(key, "cannot write a button constant")
+            fail(key, f"cannot write a {ns} constant")
         value = outer_group(expr)
         parent = value.parent
         if (parent.type == NodeType.call and parent.func is value) or (
             parent.type in (NodeType.member, NodeType.index) and parent.child is value
         ):
-            fail(key, "a button constant is a number, not a table or function")
+            fail(key, f"a {ns} constant is a number, not a table or function")
         # Drop only syntax tokens, keeping all interleaved comments/whitespace.
         # Avoid merging adjacent tokens (e.g. return(button).x or x..button.x).
         parts = expr.get_tokens()

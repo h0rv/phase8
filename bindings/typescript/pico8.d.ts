@@ -77,6 +77,10 @@ declare const button: {
     readonly o: 4;
     readonly x: 5;
 };
+declare const screen: {
+    readonly width: 128;
+    readonly height: 128;
+};
 declare function btn(): number;
 declare function btn(button: number, player?: number): boolean;
 declare function btnp(): number;

@@ -11,8 +11,10 @@ const bin = join(work, 'bin');
 const options = { cwd: work, env: { ...process.env, XDG_DATA_HOME: work, PATH: `${bin}:${process.env.PATH}` }, encoding: 'utf8', timeout: 10000 };
 const rootUri = pathToFileURL(work).href;
 const uri = `${rootUri}/main.fnl`;
-const text = '(btn button.)';
-const names = ['down', 'left', 'o', 'right', 'up', 'x'];
+const cases = [
+  ['button', '(btn button.)', ['down', 'left', 'o', 'right', 'up', 'x']],
+  ['screen', '(printh screen.)', ['height', 'width']],
+];
 try {
   mkdirSync(bin);
   for (const [name, path] of Object.entries({phase8: 'dist/phase8.lua', 'phase8-run': 'bin/phase8-run', 'phase8-project': 'scripts/phase8-project'})) {
@@ -22,7 +24,7 @@ try {
     const setup = spawnSync('phase8', args, options);
     assert.equal(setup.status, 0, setup.stderr);
   }
-  {
+  for (const [namespace, text, names] of cases) {
     const messages = [
       { id: 1, method: 'initialize', params: { processId: null, rootUri, capabilities: {}, workspaceFolders: [{ uri: rootUri, name: 'game' }] } },
       { method: 'initialized', params: {} },
@@ -39,8 +41,8 @@ try {
     assert.equal(server.status, 0, server.error?.message ?? server.stderr);
     const replies = server.stdout.split(/Content-Length: \d+\r\n\r\n/).filter(Boolean).map(JSON.parse);
     const completion = replies.find(reply => reply.id === 2).result;
-    const labels = (completion.items ?? completion).map(item => item.label).filter(label => label.startsWith('button.'));
-    assert.deepEqual(labels.sort(), names.map(name => `button.${name}`));
+    const labels = (completion.items ?? completion).map(item => item.label).filter(label => label.startsWith(`${namespace}.`));
+    assert.deepEqual(labels.sort(), names.map(name => `${namespace}.${name}`));
   }
 } finally {
   rmSync(work, { recursive: true, force: true });

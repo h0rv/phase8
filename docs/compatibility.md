@@ -14,6 +14,10 @@ A local named `button` remains yours. If you declare `global button` or assign d
 
 Phase8 also resolves button names when building native `.pico.lua` and `.p8` entries. For native syntax it uses shrinko8 to distinguish the built-in names from local variables. Numeric and glyph button arguments still work without conversion. Opening an unbuilt source cart directly in PICO-8 does not define `button`.
 
+## Screen dimensions
+
+`screen.width` and `screen.height` both compile to `128`. The last visible pixel is `(127, 127)`. As with `button`, a local `screen` takes precedence, and native entries using the constants need shrinko8 during the build. `screen` is not a table in the running cartridge.
+
 ## Numbers
 
 PICO-8 uses signed 16.16 fixed point numbers. The smallest positive step is `1/65536`. On the pinned z8lua runtime, `32767 + 1` wraps to `-32768`, `1 >> 1` is `0.5`, and `-2 >> 1` is `-1`. Use `x // 2` in the source when you want floor division rather than a bit shift. phase8 warns for `32767 + 1`, but not when the same values come from variables. To cap an integer score, check `score < 32767` before incrementing it.

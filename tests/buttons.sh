@@ -11,7 +11,7 @@ ln -s "$root/dist/phase8.lua" "$work/bin/phase8"
 export PATH="$work/bin:$root/bin:$PATH"
 fail() { printf 'buttons (%s): %s\n' "$ext" "$*" >&2; exit 1; }
 
-# The cartridge gets native console functions, but deliberately no button table.
+# The cartridge gets native console functions, but deliberately no button or screen table.
 cat > "$work/driver.lua" <<'LUA'
 local calls = {}
 local function record(name, ...)
@@ -28,7 +28,7 @@ function btnp(...) record('btnp', ...); return false end
 function printh(...) record('printh', ...) end
 dofile(arg[1])
 local actual = table.concat(calls, ',')
-assert(actual == 'btn:0,btn:1,btn:2,btn:3,btn:4,btn:5,btn:3,btnp:5:1,printh:4', actual)
+assert(actual == 'btn:0,btn:1,btn:2,btn:3,btn:4,btn:5,btn:3,btnp:5:1,printh:4,printh:128,printh:128', actual)
 LUA
 
 # Emit idiomatic calls for the frontend. printh tests a free constant outside
@@ -48,6 +48,26 @@ source_calls() {
   call btn 3
   call btnp button.x 1
   call printh button.o
+  # Require the declared types as well as the runtime values.
+  local field_type
+  case $ext in
+    ts)   field_type=128 ;;
+    tl)   field_type=integer ;;
+    luau) field_type=number ;;
+    *)    field_type='' ;;
+  esac
+  for field in width height; do
+    if [[ -n $field_type ]]; then
+      if [[ $ext == ts ]]; then
+        printf 'const %s: %s = screen.%s;\n' "$field" "$field_type" "$field"
+      else
+        printf 'local %s: %s = screen.%s\n' "$field" "$field_type" "$field"
+      fi
+      call printh "$field"
+    else
+      call printh "screen.$field"
+    fi
+  done
   case $ext in fnl) printf 'nil\n';; moon|yue) printf 'return\n';; esac
 }
 
@@ -71,8 +91,8 @@ for ext in lua fnl moon yue tl ts luau pico.lua p8; do
   esac
   phase8 build
   extract > cart.lua
-  if grep -Eq '(^|[^[:alnum:]_])button([^[:alnum:]_]|$)|[{}]' cart.lua; then
-    fail 'generated Lua still references button or constructs a table'
+  if grep -Eq '(^|[^[:alnum:]_])(button|screen)([^[:alnum:]_]|$)|[{}]' cart.lua; then
+    fail 'generated Lua still references button or screen or constructs a table'
   fi
   z8lua -E "$work/driver.lua" cart.lua || fail 'incorrect native calls'
 
@@ -87,4 +107,4 @@ for ext in lua fnl moon yue tl ts luau pico.lua p8; do
       done ;;
   esac
 done
-printf 'Button frontend checks passed.\n'
+printf 'Button and screen frontend checks passed.\n'

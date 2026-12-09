@@ -354,7 +354,7 @@ compile_native() {
   fi
   # Most native carts need neither includes nor constants. One byte search
   # bypasses the compiler, parser, and all auxiliary files in that case.
-  LC_ALL=C grep -Fq -e button -e '#include' "$generated" || return 0
+  LC_ALL=C grep -Fq -e button -e screen -e '#include' "$generated" || return 0
   phase8 --native-probe "$generated" > "$work/probe"
   if grep -qx include "$work/probe"; then
     shrinko8 "$entry" "$generated"

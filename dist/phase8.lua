@@ -4,11 +4,11 @@ package.preload["src.bundler"] = package.preload["src.bundler"] or function(...)
   local lex = _local_24_.lex
   local _local_83_ = require("src.parser")
   local parse = _local_83_.parse
-  local _local_200_ = require("src.transform")
-  local transform = _local_200_.transform
-  local callbacks = _local_200_.callbacks
-  local _local_203_ = require("src.codegen")
-  local emit = _local_203_.emit
+  local _local_203_ = require("src.transform")
+  local transform = _local_203_.transform
+  local callbacks = _local_203_.callbacks
+  local _local_206_ = require("src.codegen")
+  local emit = _local_206_.emit
   local function diagnostic(tok, level, msg)
     return string.format("%s:%d:%d: %s: %s", tok.file, tok.line, tok.col, level, msg)
   end
@@ -37,15 +37,15 @@ package.preload["src.bundler"] = package.preload["src.bundler"] or function(...)
           fail(tok, "non-trailing return in entry chunk")
         else
         end
-        local _207_
+        local _210_
         do
           local effect = false
           for _, v in ipairs(stmt.values) do
             effect = (effect or not ((v.tag == "name") or (v.tag == "nil") or (v.tag == "number") or (v.tag == "string") or (v.tag == "boolean") or (v.tag == "function")))
           end
-          _207_ = effect
+          _210_ = effect
         end
-        if _207_ then
+        if _210_ then
           warn(tok, "the cartridge ignores this final return; its expression will not run")
         else
         end
@@ -141,12 +141,12 @@ package.preload["src.bundler"] = package.preload["src.bundler"] or function(...)
     local retry = true
     local members
     if opts.lowercase then
-      local function _217_(t, k, v)
+      local function _220_(t, k, v)
         rawset(t, k, v)
         retry = true
         return nil
       end
-      members = setmetatable({}, {__newindex = _217_})
+      members = setmetatable({}, {__newindex = _220_})
     else
       members = nil
     end
@@ -176,25 +176,25 @@ package.preload["src.bundler"] = package.preload["src.bundler"] or function(...)
         return id
       end
       local function fresh(base)
-        local _220_
+        local _223_
         if opts.lowercase then
-          _220_ = base:lower()
+          _223_ = base:lower()
         else
-          _220_ = base
+          _223_ = base
         end
-        return allocate(_220_, true)
+        return allocate(_223_, true)
       end
       local function rename(name)
         if (not opts.lowercase and not keywords[name]) then
           return name
         else
-          local or_222_ = names[name]
-          if not or_222_ then
+          local or_225_ = names[name]
+          if not or_225_ then
             local id = allocate(name:lower(), false, name)
             names[name] = id
-            or_222_ = id
+            or_225_ = id
           end
-          return or_222_
+          return or_225_
         end
       end
       local concat_3f = false
@@ -236,33 +236,33 @@ package.preload["src.bundler"] = package.preload["src.bundler"] or function(...)
             fail(tok, ("circular import: " .. name))
           else
           end
-          local or_231_ = modules[dep]
-          if not or_231_ then
+          local or_234_ = modules[dep]
+          if not or_234_ then
             local id = fresh(("_m_" .. name:gsub("[^%w_]", "_")))
             local body, dots_3f = visit(dep, false)
             modules[dep] = id
-            local _233_
+            local _236_
             if dots_3f then
-              _233_ = "..."
+              _236_ = "..."
             else
-              _233_ = ""
+              _236_ = ""
             end
-            local _235_
+            local _238_
             if dots_3f then
-              _235_ = string.format("%q", name)
+              _238_ = string.format("%q", name)
             else
-              _235_ = ""
+              _238_ = ""
             end
-            table.insert(chunks, ("local " .. id .. " = (function(" .. _233_ .. ")\n" .. body .. "\nend)(" .. _235_ .. ")"))
-            or_231_ = id
+            table.insert(chunks, ("local " .. id .. " = (function(" .. _236_ .. ")\n" .. body .. "\nend)(" .. _238_ .. ")"))
+            or_234_ = id
           end
-          return or_231_
+          return or_234_
         end
-        local function _237_()
+        local function _240_()
           concat_3f = true
           return nil
         end
-        transform(block, tokens, {entry = entry_3f, warn = warn, fail = fail, rename = rename, fresh = fresh, members = members, shims = opts.shims, require_module = (not opts.no_bundle and import), concat_name = concat_name, use_concat = _237_})
+        transform(block, tokens, {entry = entry_3f, warn = warn, fail = fail, rename = rename, fresh = fresh, members = members, shims = opts.shims, require_module = (not opts.no_bundle and import), concat_name = concat_name, use_concat = _240_})
         if entry_3f then
           entry_returns(block, tokens, warn, true)
         else
@@ -1195,12 +1195,11 @@ package.preload["src.transform"] = package.preload["src.transform"] or function(
     end
     return exported, private
   end
-  local buttons = {down = 3, left = 0, o = 4, right = 1, up = 2, x = 5}
-  local function owns_button_3f(block)
-    local shadowed = false
-    local owned = false
+  local namespaces = {button = {name = "button", fields = {down = 3, left = 0, o = 4, right = 1, up = 2, x = 5}}, screen = {name = "screen", fields = {height = 128, width = 128}}}
+  local function owned_namespaces(block)
+    local shadowed = {}
+    local owned = {}
     for _, s in ipairs(block) do
-      if owned then break end
       local names
       do
         local case_109_ = s.tag
@@ -1216,12 +1215,12 @@ package.preload["src.transform"] = package.preload["src.transform"] or function(
         end
       end
       for _0, n in ipairs(names) do
-        if ((n.tag == "name") and (n.name == "button") and not s.method) then
+        if ((n.tag == "name") and namespaces[n.name] and not s.method) then
           local kind = (s.scope or s.tag)
           if (kind == "local") then
-            shadowed = true
-          elseif ((kind == "global") or not shadowed) then
-            owned = true
+            shadowed[n.name] = true
+          elseif ((kind == "global") or not shadowed[n.name]) then
+            owned[n.name] = true
           else
           end
         else
@@ -1592,12 +1591,11 @@ package.preload["src.transform"] = package.preload["src.transform"] or function(
         return nil
       end
     end
-    local button_namespace = {}
-    local game_button_3f = owns_button_3f(block)
-    local function button_field(n, mode)
+    local owned = owned_namespaces(block)
+    local function constant_field(ns, n, mode)
       local k = (n.key and bare(n.key))
       local name = (n.name or (k and (k.tag == "string") and literal(k)))
-      local id = (name and buttons[name])
+      local id = (name and ns.fields[name])
       local tok
       local _161_
       if k then
@@ -1607,13 +1605,26 @@ package.preload["src.transform"] = package.preload["src.transform"] or function(
       end
       tok = tokens[_161_]
       if not name then
-        return ctx.fail(tok, "button requires a static button name")
+        local function _163_()
+          if (ns.name == "button") then
+            return "button requires a static button name"
+          else
+            return "screen requires a static field name"
+          end
+        end
+        return ctx.fail(tok, _163_())
       elseif not id then
-        return ctx.fail(tok, ("unknown named button: " .. name))
+        local _164_
+        if (ns.name == "button") then
+          _164_ = "unknown named button: "
+        else
+          _164_ = "unknown screen field: "
+        end
+        return ctx.fail(tok, (_164_ .. name))
       elseif (mode == "target") then
-        return ctx.fail(tok, "cannot write a button constant")
+        return ctx.fail(tok, ("cannot write a " .. ns.name .. " constant"))
       elseif ((mode == "prefix") or (mode == "callee")) then
-        return ctx.fail(tok, "a button constant is a number, not a table or function")
+        return ctx.fail(tok, ("a " .. ns.name .. " constant is a number, not a table or function"))
       else
         local first = tokens[n.first]
         local last = tokens[n.last]
@@ -1625,8 +1636,8 @@ package.preload["src.transform"] = package.preload["src.transform"] or function(
       end
     end
     local function walk_expr(n, scope, _3fmode)
-      local case_165_ = n.tag
-      if (case_165_ == "name") then
+      local case_168_ = n.tag
+      if (case_168_ == "name") then
         local binding = scope[n.name]
         local masked = (binding == masked_global)
         local key = ((not binding or masked) and n.name)
@@ -1639,26 +1650,26 @@ package.preload["src.transform"] = package.preload["src.transform"] or function(
         else
         end
         put(n.first, ((key and native[key]) or (masked and global_id(scope, ctx.rename(n.name))) or ((type(binding) == "string") and binding) or ctx.rename(n.name)))
-        if ((key == "button") and (binding == nil) and not game_button_3f and not scope._ENV) then
+        if (key and namespaces[key] and (binding == nil) and not owned[key] and not scope._ENV) then
           if (_3fmode == "prefix") then
-            return button_namespace
+            return namespaces[key]
           else
-            return ctx.fail(tokens[n.first], "button is a namespace, not a value")
+            return ctx.fail(tokens[n.first], (key .. " is a namespace, not a value"))
           end
         else
           return key
         end
       else
-        local and_170_ = (nil ~= case_165_)
-        if and_170_ then
-          local tag = case_165_
-          and_170_ = ((tag == "field") or (tag == "index"))
+        local and_173_ = (nil ~= case_168_)
+        if and_173_ then
+          local tag = case_168_
+          and_173_ = ((tag == "field") or (tag == "index"))
         end
-        if and_170_ then
-          local tag = case_165_
+        if and_173_ then
+          local tag = case_168_
           local base = expr(n.base, scope, "prefix")
-          if (base == button_namespace) then
-            return button_field(n, _3fmode)
+          if (type(base) == "table") then
+            return constant_field(base, n, _3fmode)
           else
             local name = (n.name or index_key(n.key, scope))
             local key = (base and name and (base .. "." .. name))
@@ -1681,15 +1692,15 @@ package.preload["src.transform"] = package.preload["src.transform"] or function(
             end
             return key
           end
-        elseif (case_165_ == "paren") then
+        elseif (case_168_ == "paren") then
           return expr(n.expr, scope, _3fmode)
-        elseif (case_165_ == "call") then
+        elseif (case_168_ == "call") then
           call(n, scope, _3fmode)
           return nil
-        elseif (case_165_ == "function") then
+        elseif (case_168_ == "function") then
           function_body(n, scope, nil)
           return nil
-        elseif (case_165_ == "table") then
+        elseif (case_168_ == "table") then
           for _, e in ipairs(n.entries) do
             if e.key then
               index_key(e.key, scope)
@@ -1702,38 +1713,38 @@ package.preload["src.transform"] = package.preload["src.transform"] or function(
             expr(e.value, scope)
           end
           return nil
-        elseif (case_165_ == "binary") then
+        elseif (case_168_ == "binary") then
           check_arithmetic(n)
           expr(n.left, scope)
           expr(n.right, scope)
           do
-            local case_178_ = n.op
-            if (case_178_ == "//") then
+            local case_181_ = n.op
+            if (case_181_ == "//") then
               put(n.operator, "\\")
-            elseif (case_178_ == "~") then
+            elseif (case_181_ == "~") then
               put(n.operator, "^^")
             else
             end
           end
           return nil
-        elseif (case_165_ == "unary") then
-          local function _180_()
+        elseif (case_168_ == "unary") then
+          local function _183_()
             if (n.op == "-") then
               return "negative"
             else
               return nil
             end
           end
-          expr(n.right, scope, _180_())
+          expr(n.right, scope, _183_())
           return nil
-        elseif (case_165_ == "string") then
+        elseif (case_168_ == "string") then
           put(n.first, literals.rewrite(tokens[n.first], false, ctx))
           return nil
-        elseif (case_165_ == "number") then
+        elseif (case_168_ == "number") then
           put(n.first, literals.rewrite(tokens[n.first], (_3fmode == "negative"), ctx))
           return nil
         else
-          local _ = case_165_
+          local _ = case_168_
           return nil
         end
       end
@@ -1769,14 +1780,14 @@ package.preload["src.transform"] = package.preload["src.transform"] or function(
         end
       end
       if split_3f then
-        local function _184_()
+        local function _187_()
           if (#helpers > 0) then
             return ("local " .. table.concat(helpers, ",") .. ";")
           else
             return ""
           end
         end
-        put(s.first, _184_())
+        put(s.first, _187_())
         if (0 == #s.values) then
           if ((#s.names == 1) and immediate_function_3f(following, s.names[1].name)) then
             replace(s.first, s.last, "")
@@ -1788,28 +1799,28 @@ package.preload["src.transform"] = package.preload["src.transform"] or function(
       else
       end
       if (s.tag == "global") then
-        local _188_
+        local _191_
         if (0 == #s.values) then
-          _188_ = s.last
+          _191_ = s.last
         else
-          _188_ = s.first
+          _191_ = s.first
         end
-        return replace(s.first, _188_, "")
+        return replace(s.first, _191_, "")
       else
         return nil
       end
     end
     local function walk_statements(stmts, scope)
       for i, s in ipairs(stmts) do
-        local case_191_ = s.tag
-        if ((case_191_ == "global") or (case_191_ == "local")) then
+        local case_194_ = s.tag
+        if ((case_194_ == "global") or (case_194_ == "local")) then
           declaration(s, scope, stmts[(i + 1)])
-        elseif (case_191_ == "assign") then
+        elseif (case_194_ == "assign") then
           for _, n in ipairs(s.targets) do
             expr(n, scope, "target")
           end
           expressions(s.values, scope)
-        elseif (case_191_ == "funcstmt") then
+        elseif (case_194_ == "funcstmt") then
           if (s.scope == "local") then
             if promoted_3f(s.target) then
               put(s.first, "")
@@ -1827,20 +1838,20 @@ package.preload["src.transform"] = package.preload["src.transform"] or function(
           else
           end
           function_body(s.func, scope, s.method)
-        elseif (case_191_ == "callstmt") then
+        elseif (case_194_ == "callstmt") then
           expr(s.expr, scope, "statement")
-        elseif (case_191_ == "return") then
+        elseif (case_194_ == "return") then
           expressions(s.values, scope)
-        elseif (case_191_ == "do") then
+        elseif (case_194_ == "do") then
           statements(s.body, child(scope))
-        elseif (case_191_ == "while") then
+        elseif (case_194_ == "while") then
           expr(s.cond, scope)
           statements(s.body, child(scope))
-        elseif (case_191_ == "repeat") then
+        elseif (case_194_ == "repeat") then
           local inner = child(scope)
           statements(s.body, inner)
           expr(s.cond, inner)
-        elseif (case_191_ == "if") then
+        elseif (case_194_ == "if") then
           for _, b in ipairs(s.branches) do
             expr(b.cond, scope)
             statements(b.body, child(scope))
@@ -1849,7 +1860,7 @@ package.preload["src.transform"] = package.preload["src.transform"] or function(
             statements(s.otherwise, child(scope))
           else
           end
-        elseif (case_191_ == "fornum") then
+        elseif (case_194_ == "fornum") then
           local inner = child(scope)
           expr(s.start, scope)
           expr(s.stop, scope)
@@ -1859,7 +1870,7 @@ package.preload["src.transform"] = package.preload["src.transform"] or function(
           end
           bind(inner, s.name)
           statements(s.body, inner)
-        elseif (case_191_ == "forin") then
+        elseif (case_194_ == "forin") then
           local inner = child(scope)
           expressions(s.values, scope)
           for _, n in ipairs(s.names) do
@@ -1867,15 +1878,15 @@ package.preload["src.transform"] = package.preload["src.transform"] or function(
           end
           statements(s.body, inner)
         else
-          local and_197_ = (nil ~= case_191_)
-          if and_197_ then
-            local tag = case_191_
-            and_197_ = ((tag == "goto") or (tag == "label"))
+          local and_200_ = (nil ~= case_194_)
+          if and_200_ then
+            local tag = case_194_
+            and_200_ = ((tag == "goto") or (tag == "label"))
           end
-          if and_197_ then
-            local tag = case_191_
+          if and_200_ then
+            local tag = case_194_
             rename((s.first + 1), s.name)
-          elseif (case_191_ == "break") then
+          elseif (case_194_ == "break") then
           else
           end
         end
@@ -1988,15 +1999,15 @@ package.preload["src.codegen"] = package.preload["src.codegen"] or function(...)
   end
   return {emit = emit}
 end
-local _local_241_ = require("src.bundler")
-local compile = _local_241_.compile
+local _local_244_ = require("src.bundler")
+local compile = _local_244_.compile
 package.preload["src.importer"] = package.preload["src.importer"] or function(...)
-  local _local_252_ = require("src.cartsource")
-  local get_source = _local_252_["get-source"]
-  local _local_279_ = require("src.picolex")
-  local lex = _local_279_.lex
-  local _local_294_ = require("src.picorewrite")
-  local rewrite = _local_294_.rewrite
+  local _local_255_ = require("src.cartsource")
+  local get_source = _local_255_["get-source"]
+  local _local_282_ = require("src.picolex")
+  local lex = _local_282_.lex
+  local _local_297_ = require("src.picorewrite")
+  local rewrite = _local_297_.rewrite
   local function convert(file)
     local f = io.open(file, "rb")
     if not f then
@@ -2055,13 +2066,13 @@ package.preload["src.cartsource"] = package.preload["src.cartsource"] or functio
         local nl = (text:find("[\r\n]", pos) or (#text + 1))
         local body = text:sub(pos, (nl - 1))
         local next_pos
-        local _245_
+        local _248_
         if (text:sub(nl, (nl + 1)) == "\r\n") then
-          _245_ = 2
+          _248_ = 2
         else
-          _245_ = 1
+          _248_ = 1
         end
-        next_pos = (nl + _245_)
+        next_pos = (nl + _248_)
         if ((line == 1) and not body:match("^pico%-8 cartridge //")) then
           fail(file, line, "missing PICO-8 text cartridge header")
         else
@@ -2111,14 +2122,14 @@ package.preload["src.picolex"] = package.preload["src.picolex"] or function(...)
     end
     local value = n
     local place = 1
-    local function _254_()
+    local function _257_()
       if (base == 16) then
         return 4
       else
         return 16
       end
     end
-    for i = 1, math.min(#fraction, _254_()) do
+    for i = 1, math.min(#fraction, _257_()) do
       place = (place / base)
       value = (value + (tonumber(fraction:sub(i, i), base) * place))
     end
@@ -2158,13 +2169,13 @@ package.preload["src.picolex"] = package.preload["src.picolex"] or function(...)
       local c = peek()
       skip(1)
       if ((c == "\n") or (c == "\r")) then
-        local _257_
+        local _260_
         if (c == "\n") then
-          _257_ = "\r"
+          _260_ = "\r"
         else
-          _257_ = "\n"
+          _260_ = "\n"
         end
-        if (peek() == _257_) then
+        if (peek() == _260_) then
           skip(1)
         else
         end
@@ -2272,25 +2283,25 @@ package.preload["src.picolex"] = package.preload["src.picolex"] or function(...)
         else
           local rest = (take("^[^\r\n]+") or "")
           if (pair == "//") then
-            local _268_
+            local _271_
             if (source:sub((start - 1), (start - 1)) == "-") then
-              _268_ = " -- "
+              _271_ = " -- "
             else
-              _268_ = "-- "
+              _271_ = "-- "
             end
-            table.insert(edits, {first = start, last = (pos - 1), text = (_268_ .. rest)})
+            table.insert(edits, {first = start, last = (pos - 1), text = (_271_ .. rest)})
           else
           end
         end
       elseif ch:match("[%a_]") then
         local word = take("^[%w_]+")
-        local _272_
+        local _275_
         if keywords[word] then
-          _272_ = "keyword"
+          _275_ = "keyword"
         else
-          _272_ = "name"
+          _275_ = "name"
         end
-        emit(_272_, word)
+        emit(_275_, word)
       elseif (ch:match("%d") or pair:match("^%.%d")) then
         emit("number", numeral(l, c))
       elseif ((ch == "\"") or (ch == "'")) then
@@ -2334,8 +2345,8 @@ package.preload["src.picolex"] = package.preload["src.picolex"] or function(...)
   return {lex = lex}
 end
 package.preload["src.picorewrite"] = package.preload["src.picorewrite"] or function(...)
-  local _local_280_ = require("src.parser")
-  local parse = _local_280_.parse
+  local _local_283_ = require("src.parser")
+  local parse = _local_283_.parse
   local function rewrite(source, tokens, edits)
     local _, nodes = parse(tokens, true)
     local spellings = {}
@@ -2343,19 +2354,19 @@ package.preload["src.picorewrite"] = package.preload["src.picorewrite"] or funct
     for i, t in ipairs(tokens) do
       occupied[t.text] = true
       local next_token = tokens[(i + 1)]
-      local _281_
+      local _284_
       if ((t.kind == "number") and (t.text:sub(1, 1) == "-")) then
         if (next_token and (next_token.text == "(")) then
-          _281_ = (" " .. t.text)
+          _284_ = (" " .. t.text)
         else
-          _281_ = ("(" .. t.text .. ")")
+          _284_ = ("(" .. t.text .. ")")
         end
       elseif ((t.kind == "number") and next_token and (next_token.start == (t.stop + 1)) and next_token.text:match("^[%a_]")) then
-        _281_ = (t.text .. " ")
+        _284_ = (t.text .. " ")
       else
-        _281_ = t.text
+        _284_ = t.text
       end
-      spellings[i] = _281_
+      spellings[i] = _284_
     end
     local function temp(role)
       local n = ("__p8_" .. role)
@@ -2397,14 +2408,14 @@ package.preload["src.picorewrite"] = package.preload["src.picorewrite"] or funct
       else
       end
       spellings[s.operator] = (" = " .. slot .. " " .. s.op .. " (")
-      local function _287_()
+      local function _290_()
         if simple then
           return ");"
         else
           return ") end;"
         end
       end
-      return append(s.last, _287_())
+      return append(s.last, _290_())
     end
     for _0, s in ipairs(nodes) do
       local t = tokens[s.first]
@@ -2413,18 +2424,18 @@ package.preload["src.picorewrite"] = package.preload["src.picorewrite"] or funct
         error(string.format("%s:%d:%d: error: shorthand must occupy one line", t.file, t.line, t.col), 0)
       else
       end
-      local case_289_ = s.tag
-      if (case_289_ == "compound") then
+      local case_292_ = s.tag
+      if (case_292_ == "compound") then
         compound(s)
-      elseif (case_289_ == "shortprint") then
+      elseif (case_292_ == "shortprint") then
         spellings[s.first] = " print("
         append(s.last, ");")
-      elseif (case_289_ == "then-keyword") then
+      elseif (case_292_ == "then-keyword") then
         spellings[s.first] = "then"
-      elseif (case_289_ == "if") then
+      elseif (case_292_ == "if") then
         append(s.branches[1].cond.last, " then ")
         append(s.last, " end;")
-      elseif (case_289_ == "while") then
+      elseif (case_292_ == "while") then
         append(s.cond.last, " do ")
         append(s.last, " end;")
       else
@@ -2447,10 +2458,10 @@ package.preload["src.picorewrite"] = package.preload["src.picorewrite"] or funct
       else
       end
     end
-    local function _293_(a, b)
+    local function _296_(a, b)
       return (a.first < b.first)
     end
-    table.sort(changes, _293_)
+    table.sort(changes, _296_)
     local out = {}
     local pos = 1
     for _0, e in ipairs(changes) do
@@ -2463,8 +2474,8 @@ package.preload["src.picorewrite"] = package.preload["src.picorewrite"] or funct
   end
   return {rewrite = rewrite}
 end
-local _local_298_ = require("src.importer")
-local convert = _local_298_.convert
+local _local_301_ = require("src.importer")
+local convert = _local_301_.convert
 local usage = "usage: phase8 <entry.lua> [-o <out.lua>] [--path <dir>] [--shims] [--lowercase] [--no-bundle]\n       phase8 <cart.p8|source.pico.lua> [-o <out.lua>]\n       phase8 --to-lua <source.lua> [-o <out.lua>]\n       phase8 init LANGUAGE\n       phase8 editor\n       phase8 build\n       phase8 types\n       phase8 run [entry]\n       phase8 dev [entry]"
 local function die(msg)
   return error(("phase8:1:1: error: " .. msg), 0)
@@ -2590,20 +2601,20 @@ local function render_sprite_types(editor_3f)
   else
   end
   if (lang == "fnl") then
-    local _315_
+    local _318_
     if (#fields > 0) then
-      _315_ = " sprites"
+      _318_ = " sprites"
     else
-      _315_ = ""
+      _318_ = ""
     end
-    return print(("{:extra-globals \"button " .. "abs add all assert atan2 band bnot bor btn btnp bxor camera cartdata ceil chr circ circfill clip cls cocreate color coresume cos costatus count cstore cursor del deli dget dir dset extcmd fget fillp flip flr foreach fset getmetatable inext ipairs line load ls lshr map mapdraw max memcpy memset menuitem mget mid min mset music next ord oval ovalfill pack pairs pal palt peek peek2 peek4 pget poke poke2 poke4 print printh pset rawequal rawget rawlen rawset rect rectfill reload reset rnd rotl rotr rrect rrectfill run select serial setmetatable sfx sget sgn shl shr sin split spr sqrt srand sset sspr stat stop sub t time tline tonum tostr trace type unpack yield" .. _315_ .. "\"}"))
+    return print(("{:extra-globals \"button screen " .. "abs add all assert atan2 band bnot bor btn btnp bxor camera cartdata ceil chr circ circfill clip cls cocreate color coresume cos costatus count cstore cursor del deli dget dir dset extcmd fget fillp flip flr foreach fset getmetatable inext ipairs line load ls lshr map mapdraw max memcpy memset menuitem mget mid min mset music next ord oval ovalfill pack pairs pal palt peek peek2 peek4 pget poke poke2 poke4 print printh pset rawequal rawget rawlen rawset rect rectfill reload reset rnd rotl rotr rrect rrectfill run select serial setmetatable sfx sget sgn shl shr sin split spr sqrt srand sset sspr stat stop sub t time tline tonum tostr trace type unpack yield" .. _318_ .. "\"}"))
   elseif (#fields > 0) then
     local lua_3f = ((lang == "lua") or (lang == "moon") or (lang == "yue"))
     if ((lang == "moon") or (lang == "yue")) then
       io.stderr:write("LuaLS declarations for the generated Lua, not the source language.\n")
     else
     end
-    local function _318_()
+    local function _321_()
       if (lang == "ts") then
         return "declare const sprites: {"
       elseif (lang == "tl") then
@@ -2615,10 +2626,10 @@ local function render_sprite_types(editor_3f)
         return "---@meta\n\n---@class (exact) Phase8Sprites"
       end
     end
-    print(_318_())
-    for _0, _319_ in ipairs(fields) do
-      local name = _319_[1]
-      local tiled_3f = _319_[2]
+    print(_321_())
+    for _0, _322_ in ipairs(fields) do
+      local name = _322_[1]
+      local tiled_3f = _322_[2]
       local t
       if not tiled_3f then
         t = "number"
@@ -2627,25 +2638,25 @@ local function render_sprite_types(editor_3f)
       else
         t = "number[]"
       end
-      local function _326_()
+      local function _329_()
         if lua_3f then
           return ("---@field " .. name .. " " .. t)
         else
-          local _321_
+          local _324_
           if (lang == "ts") then
-            _321_ = ";"
+            _324_ = ";"
           elseif (lang == "luau") then
-            _321_ = ","
+            _324_ = ","
           else
             local _1 = lang
-            _321_ = ""
+            _324_ = ""
           end
-          return ("  " .. name .. ": " .. t .. _321_)
+          return ("  " .. name .. ": " .. t .. _324_)
         end
       end
-      print(_326_())
+      print(_329_())
     end
-    local function _327_()
+    local function _330_()
       if (lang == "tl") then
         return "end\nglobal sprites: Phase8Sprites"
       elseif (lang == "ts") then
@@ -2657,13 +2668,13 @@ local function render_sprite_types(editor_3f)
         return "---@type Phase8Sprites\nsprites = nil"
       end
     end
-    return print(_327_())
+    return print(_330_())
   else
     return nil
   end
 end
 package.preload["src.resources"] = package.preload["src.resources"] or function(...)
-  return {["bindings/fennel/phase8.lua"] = "-- fennel-ls docset, not game code. Install as\n-- ${XDG_DATA_HOME:-$HOME/.local/share}/fennel-ls/docsets/phase8.lua\n-- and enable :libraries {:phase8 true} in flsproject.fnl.\nlocal function constant(name, value)\n   return {\n      binding = 'button.' .. name,\n      definition = value,\n      metadata = {['fls/itemKind'] = 'Constant', ['fnl/docstring'] = 'Button ID ' .. value .. '.'},\n   }\nend\n\nreturn {\n   button = {\n      binding = 'button',\n      metadata = {['fls/itemKind'] = 'Module', ['fnl/docstring'] = 'Button IDs for btn and btnp.'},\n      fields = {\n         left = constant('left', 0),\n         right = constant('right', 1),\n         up = constant('up', 2),\n         down = constant('down', 3),\n         o = constant('o', 4),\n         x = constant('x', 5),\n      },\n   },\n}\n", ["bindings/lua/phase8.config.d.lua"] = "---@meta\n\n---@class (exact) Phase8Asset\n---@field name string Unique sprite name matching `[a-z][a-z0-9_]*`, not a Lua keyword.\n---@field file string Source PNG path.\n---@field region? [integer, integer, integer, integer] Source rectangle in pixels: nonnegative x and y, then positive width and height.\n---@field tile? integer|[integer, integer] Positive tile size in pixels: a square side or {width, height}.\n---@field at? integer First sprite index (0 to 255).\n---@field replace? boolean Allow an occupied slot to be overwritten. Requires `at` when true.\n\n---@class (exact) Phase8PresetProcessor\n---@field preset 'shrinko8'\n---@field args? string[] If supplied, must include standalone `{input}` and `{output}` arguments.\n\n---@class (exact) Phase8CommandProcessor\n---@field command string Executable name or path.\n---@field args? string[] Defaults to `{'{input}', '{output}'}`. Both placeholders must be standalone arguments.\n\n---@class (exact) Phase8Tools\n---@field shrinko8? string\n---@field player? string\n---@field fennel? string\n---@field tl? string\n---@field moonc? string\n---@field yue? string\n---@field darklua? string\n---@field tstl? string\n\n---@class (exact) Phase8Config\n---@field entry string Entry file. Relative paths start at the config directory.\n---@field output? string Output .p8 path. Do not combine with `output_dir`.\n---@field output_dir? string Write game.p8 in this directory.\n---@field cartridge? string Base .p8 text cartridge supplying existing assets.\n---@field assets? Phase8Asset[] PNG imports in allocation order.\n---@field paths? string[] Extra module search paths.\n---@field bundle? boolean Bundle modules (default true).\n---@field shims? boolean Include compatibility helpers.\n---@field lowercase? boolean Lowercase identifiers.\n---@field stats? boolean Report cartridge statistics.\n---@field lint? boolean Run shrinko8 lint. Only with implicit shrinko8 or the preset without `args`.\n---@field minify? boolean Run shrinko8 safe minification. Same restrictions as `lint`.\n---@field processor? 'none'|'shrinko8'|string|Phase8PresetProcessor|Phase8CommandProcessor A preset, executable name or path, or processor table.\n---@field tools? Phase8Tools Executable names or paths.\n", ["bindings/lua/pico8.lua"] = "---@meta\n\n---@class (exact) Phase8Button\n---@field left 0\n---@field right 1\n---@field up 2\n---@field down 3\n---@field o 4\n---@field x 5\n---@type Phase8Button\nbutton = nil\n\n---@param filename string\n---@param breadcrumb? string\n---@param param_str? string\n---@return boolean success\n---@return string? error_message\nfunction load(filename, breadcrumb, param_str) end\n\n---@param directory? string\n---@return string[]? entries\nfunction ls(directory) end\n\n---@param directory? string\n---@return string[]? entries\nfunction dir(directory) end\n\n---@param param_str? string\nfunction run(param_str) end\n\n---@param message? any\nfunction stop(message) end\n\n---@param condition any\n---@param message? string\nfunction assert(condition, message) end\n\n---@overload fun(message?: string, level?: integer): string\n---@param co thread\n---@param message? string\n---@param level? integer\n---@return string traceback\nfunction trace(co, message, level) end\n\nfunction reset() end\n\nfunction flip() end\n\n---@param value? any\n---@param filename? string\n---@param overwrite? boolean\n---@param save_to_desktop? boolean\nfunction printh(value, filename, overwrite, save_to_desktop) end\n\n---@return number seconds\nfunction time() end\n\n---@return number seconds\nfunction t() end\n\n---@overload fun(id: 0|1|7|32|33|34|36|38|39): number\n---@overload fun(id: 4|6|31|124): string\n---@overload fun(id: 30|57|110|120|121): boolean\n---@overload fun(id: 100): string?\n---@param id integer\n---@return number|string|boolean|nil value\nfunction stat(id) end\n\n---@param command string\n---@param p1? number|string\n---@param p2? number\nfunction extcmd(command, p1, p2) end\n\n---@param index integer|nil\n---@param label? string\n---@param callback? fun(buttons: integer): boolean?\nfunction menuitem(index, label, callback) end\n\n---@overload fun(): number, number, number, number\n---@param x number\n---@param y number\n---@param width number\n---@param height number\n---@param intersect? boolean\n---@return number prev_x, number prev_y, number prev_width, number prev_height\nfunction clip(x, y, width, height, intersect) end\n\n---@param x number\n---@param y number\n---@param col? number\nfunction pset(x, y, col) end\n\n---@param x number\n---@param y number\n---@return integer colour\nfunction pget(x, y) end\n\n---@param x number\n---@param y number\n---@return integer colour\nfunction sget(x, y) end\n\n---@param x number\n---@param y number\n---@param col? number\nfunction sset(x, y, col) end\n\n---@overload fun(sprite: integer): integer\n---@param sprite integer\n---@param flag integer\n---@return boolean enabled\nfunction fget(sprite, flag) end\n\n---@overload fun(sprite: integer, flags: integer)\n---@param sprite integer\n---@param flag integer\n---@param enabled boolean\nfunction fset(sprite, flag, enabled) end\n\n---@overload fun(value?: any, col?: number): number, number\n---@param value any\n---@param x number\n---@param y number\n---@param col? number\n---@return number max_x, number max_y\nfunction print(value, x, y, col) end\n\n---@param x number\n---@param y number\n---@param col? number\n---@return number prev_x, number prev_y, number prev_col\nfunction cursor(x, y, col) end\n\n---@param col? number\n---@return number previous\nfunction color(col) end\n\n---@param col? number\nfunction cls(col) end\n\n---@overload fun(): number, number\n---@param x number\n---@param y number\n---@return number prev_x, number prev_y\nfunction camera(x, y) end\n\n---@param x number\n---@param y number\n---@param radius number\n---@param col? number\nfunction circ(x, y, radius, col) end\n\n---@param x number\n---@param y number\n---@param radius number\n---@param col? number\nfunction circfill(x, y, radius, col) end\n\n---@param x0 number\n---@param y0 number\n---@param x1 number\n---@param y1 number\n---@param col? number\nfunction oval(x0, y0, x1, y1, col) end\n\n---@param x0 number\n---@param y0 number\n---@param x1 number\n---@param y1 number\n---@param col? number\nfunction ovalfill(x0, y0, x1, y1, col) end\n\n---@overload fun()\n---@overload fun(x: number, y: number, col?: number)\n---@param x0 number\n---@param y0 number\n---@param x1 number\n---@param y1 number\n---@param col? number\nfunction line(x0, y0, x1, y1, col) end\n\n---@param x0 number\n---@param y0 number\n---@param x1 number\n---@param y1 number\n---@param col? number\nfunction rect(x0, y0, x1, y1, col) end\n\n---@param x0 number\n---@param y0 number\n---@param x1 number\n---@param y1 number\n---@param col? number\nfunction rectfill(x0, y0, x1, y1, col) end\n\n---@param x number\n---@param y number\n---@param width number\n---@param height number\n---@param radius? number\n---@param col? number\nfunction rrect(x, y, width, height, radius, col) end\n\n---@param x number\n---@param y number\n---@param width number\n---@param height number\n---@param radius? number\n---@param col? number\nfunction rrectfill(x, y, width, height, radius, col) end\n\n---@overload fun()\n---@overload fun(palette: integer)\n---@overload fun(colours: table<integer, integer>, palette?: integer)\n---@param source integer\n---@param target integer\n---@param palette? integer\n---@return integer previous\nfunction pal(source, target, palette) end\n\n---@overload fun(): integer\n---@overload fun(mask: integer): integer\n---@param colour integer\n---@param transparent boolean\n---@return boolean previous\nfunction palt(colour, transparent) end\n\n---@param pattern? number\n---@return number previous\nfunction fillp(pattern) end\n\n---@param n integer\n---@param x number\n---@param y number\n---@param width? number\n---@param height? number\n---@param flip_x? boolean\n---@param flip_y? boolean\nfunction spr(n, x, y, width, height, flip_x, flip_y) end\n\n---@param sx number\n---@param sy number\n---@param sw number\n---@param sh number\n---@param dx number\n---@param dy number\n---@param dw? number\n---@param dh? number\n---@param flip_x? boolean\n---@param flip_y? boolean\nfunction sspr(sx, sy, sw, sh, dx, dy, dw, dh, flip_x, flip_y) end\n\n---@param x number\n---@param y number\n---@return integer tile\nfunction mget(x, y) end\n\n---@param x number\n---@param y number\n---@param tile integer\nfunction mset(x, y, tile) end\n\n---@param tile_x? number\n---@param tile_y? number\n---@param sx? number\n---@param sy? number\n---@param tile_w? number\n---@param tile_h? number\n---@param layers? integer\nfunction map(tile_x, tile_y, sx, sy, tile_w, tile_h, layers) end\n\n---@param tile_x? number\n---@param tile_y? number\n---@param sx? number\n---@param sy? number\n---@param tile_w? number\n---@param tile_h? number\n---@param layers? integer\nfunction mapdraw(tile_x, tile_y, sx, sy, tile_w, tile_h, layers) end\n\n---@overload fun(fraction_bits: integer)\n---@param x0 number\n---@param y0 number\n---@param x1 number\n---@param y1 number\n---@param mx number\n---@param my number\n---@param mdx? number\n---@param mdy? number\n---@param layers? integer\nfunction tline(x0, y0, x1, y1, mx, my, mdx, mdy, layers) end\n\n---@overload fun(): integer\n---@param button integer\n---@param player? integer\n---@return boolean held\nfunction btn(button, player) end\n\n---@overload fun(): integer\n---@param button integer\n---@param player? integer\n---@return boolean pressed\nfunction btnp(button, player) end\n\n---@param n integer\n---@param channel? integer\n---@param offset? number\n---@param length? number\n---@return integer? played_on\nfunction sfx(n, channel, offset, length) end\n\n---@param pattern integer\n---@param fade_ms? number\n---@param channel_mask? integer\nfunction music(pattern, fade_ms, channel_mask) end\n\n---@param address integer\n---@param count? integer\n---@return integer ...\nfunction peek(address, count) end\n\n---@param address integer\n---@param count? integer\n---@return integer ...\nfunction peek2(address, count) end\n\n---@param address integer\n---@param count? integer\n---@return number ...\nfunction peek4(address, count) end\n\n---@param address integer\n---@param value integer\n---@param ... integer\nfunction poke(address, value, ...) end\n\n---@param address integer\n---@param value integer\n---@param ... integer\nfunction poke2(address, value, ...) end\n\n---@param address integer\n---@param value number\n---@param ... number\nfunction poke4(address, value, ...) end\n\n---@param dest integer\n---@param source integer\n---@param length integer\nfunction memcpy(dest, source, length) end\n\n---@param dest integer\n---@param value integer\n---@param length integer\nfunction memset(dest, value, length) end\n\n---@overload fun(): integer\n---@param dest integer\n---@param source integer\n---@param length integer\n---@param filename? string\n---@return integer bytes_read\nfunction reload(dest, source, length, filename) end\n\n---@overload fun(): integer\n---@param dest integer\n---@param source integer\n---@param length integer\n---@param filename? string\n---@return integer bytes_written\nfunction cstore(dest, source, length, filename) end\n\n---@param id string\n---@return boolean loaded\nfunction cartdata(id) end\n\n---@param index integer\n---@return number value\nfunction dget(index) end\n\n---@param index integer\n---@param value number\nfunction dset(index, value) end\n\n---@overload fun(channel: 255, delay_us: number): number\n---@param channel integer\n---@param address integer\n---@param length number\n---@return number transferred\nfunction serial(channel, address, length) end\n\n---@generic T\n---@param list T[]\n---@param value T\n---@param index? integer\n---@return T inserted\nfunction add(list, value, index) end\n\n---@generic T\n---@param list T[]\n---@param value T\n---@return T? removed\nfunction del(list, value) end\n\n---@generic T\n---@param list T[]\n---@param index? integer\n---@return T? removed\nfunction deli(list, index) end\n\n---@generic T\n---@param list T[]\n---@param value? T\n---@return integer count\nfunction count(list, value) end\n\n---@generic T\n---@param list T[]\n---@return fun(): T iterator\nfunction all(list) end\n\n---@generic T\n---@param list T[]\n---@param visit fun(value: T)\nfunction foreach(list, visit) end\n\n---@generic K, V\n---@param tbl table<K, V>\n---@param key? K\n---@return K? next_key, V? value\nfunction next(tbl, key) end\n\n---@generic T\n---@param list T[]\n---@param index? integer\n---@return integer? next_index, T? value\nfunction inext(list, index) end\n\n---@generic K, V\n---@param tbl table<K, V>\n---@return fun(state: table<K,V>, key?: K): K, V iterator\n---@return table<K,V> state\n---@return nil initial_key\nfunction pairs(tbl) end\n\n---@generic T\n---@param list T[]\n---@return fun(state: T[], index: integer): integer, T iterator\n---@return T[] state\n---@return integer initial_index\nfunction ipairs(list) end\n\n---@param ... any\n---@return { [integer]: any, n: integer } packed\nfunction pack(...) end\n\n---@generic T\n---@param list T[]\n---@param first? integer\n---@param last? integer\n---@return T ...\nfunction unpack(list, first, last) end\n\n---@overload fun(index: '#', ...: any): integer\n---@param index integer\n---@param ... any\n---@return any ...\nfunction select(index, ...) end\n\n---@generic T: table\n---@param tbl T\n---@param metatable table|nil\n---@return T\nfunction setmetatable(tbl, metatable) end\n\n---@param value any\n---@return any metatable\nfunction getmetatable(value) end\n\n---@generic T: table\n---@param tbl T\n---@param key any\n---@param value any\n---@return T tbl\nfunction rawset(tbl, key, value) end\n\n---@generic K, V\n---@param tbl table<K,V>\n---@param key K\n---@return V? value\nfunction rawget(tbl, key) end\n\n---@param a any\n---@param b any\n---@return boolean equal\nfunction rawequal(a, b) end\n\n---@param value string|table\n---@return integer length\nfunction rawlen(value) end\n\n---@param x? number\n---@param y? number\n---@return number\nfunction max(x, y) end\n\n---@param x? number\n---@param y? number\n---@return number\nfunction min(x, y) end\n\n---@param x? number\n---@param y? number\n---@param z? number\n---@return number\nfunction mid(x, y, z) end\n\n---@param x number\n---@return integer\nfunction flr(x) end\n\n---@param x number\n---@return integer\nfunction ceil(x) end\n\n---@param x number\n---@return number\nfunction abs(x) end\n\n---@param x number\n---@return integer\nfunction sgn(x) end\n\n---@param x number\n---@return number\nfunction sqrt(x) end\n\n---@param turns number\n---@return number\nfunction cos(turns) end\n\n---@param turns number\n---@return number\nfunction sin(turns) end\n\n---@param dx number\n---@param dy number\n---@return number turns\nfunction atan2(dx, dy) end\n\n---@generic T\n---@overload fun(limit?: number): number\n---@param list T[]\n---@return T? value\nfunction rnd(list) end\n\n---@param seed number\nfunction srand(seed) end\n\n---@param x number\n---@param y number\n---@return number\nfunction band(x, y) end\n\n---@param x number\n---@param y number\n---@return number\nfunction bor(x, y) end\n\n---@param x number\n---@param y number\n---@return number\nfunction bxor(x, y) end\n\n---@param x number\n---@return number\nfunction bnot(x) end\n\n---@param x number\n---@param bits integer\n---@return number\nfunction shl(x, bits) end\n\n---@param x number\n---@param bits integer\n---@return number\nfunction shr(x, bits) end\n\n---@param x number\n---@param bits integer\n---@return number\nfunction lshr(x, bits) end\n\n---@param x number\n---@param bits integer\n---@return number\nfunction rotl(x, bits) end\n\n---@param x number\n---@param bits integer\n---@return number\nfunction rotr(x, bits) end\n\n---@param value? any\n---@param flags? integer|boolean\n---@return string\nfunction tostr(value, flags) end\n\n---@param value any\n---@param flags? integer\n---@return number?\nfunction tonum(value, flags) end\n\n---@param first integer\n---@param ... integer\n---@return string\nfunction chr(first, ...) end\n\n---@param text string\n---@param index? integer\n---@param count? integer\n---@return integer? first\n---@return integer ...\nfunction ord(text, index, count) end\n\n---@param text string\n---@param first integer\n---@param last? any\n---@return string\nfunction sub(text, first, last) end\n\n---@overload fun(text: string, separator: string|integer|nil, convert_numbers: false): string[]\n---@param text string\n---@param separator? string|integer\n---@param convert_numbers? boolean\n---@return (number|string)[] fields\nfunction split(text, separator, convert_numbers) end\n\n---@param value any\n---@return string name\nfunction type(value) end\n\n---@param f function\n---@return thread co\nfunction cocreate(f) end\n\n---@param co thread\n---@param ... any\n---@return boolean success\n---@return any ...\nfunction coresume(co, ...) end\n\n---@param co thread\n---@return 'running'|'normal'|'suspended'|'dead' state\nfunction costatus(co) end\n\n---@param ... any\n---@return any ...\nfunction yield(...) end\n", ["bindings/luau/pico8.d.luau"] = "declare clip: (() -> (number, number, number, number)) & ((x: number, y: number, width: number, height: number, intersect: boolean?) -> (number, number, number, number))\ndeclare function cls(color: number?): ()\ndeclare camera: (() -> (number, number)) & ((x: number, y: number) -> (number, number))\ndeclare function cursor(x: number?, y: number?, color: number?): (number, number, number)\ndeclare function color(index: number?): number\ndeclare function pset(x: number, y: number, color: number?): ()\ndeclare function pget(x: number, y: number): number\ndeclare print: ((value: unknown?, color: number?) -> number) & ((value: unknown, x: number, y: number, color: number?) -> number)\ndeclare function fillp(pattern: number?): number\ndeclare pal: ((palette: number?) -> ()) & ((source: number, target: number, palette: number?) -> number) & ((mapping: {number}, palette: number?) -> ())\ndeclare palt: ((mask: number?) -> number) & ((color: number, transparent: boolean) -> boolean)\n\ndeclare line: ((color: number?) -> ()) & ((x: number, y: number, color: number?) -> ()) & ((x0: number, y0: number, x1: number, y1: number, color: number?) -> ())\ndeclare function circ(x: number, y: number, radius: number?, color: number?): ()\ndeclare function circfill(x: number, y: number, radius: number?, color: number?): ()\ndeclare function oval(x0: number, y0: number, x1: number, y1: number, color: number?): ()\ndeclare function ovalfill(x0: number, y0: number, x1: number, y1: number, color: number?): ()\ndeclare function rect(x0: number, y0: number, x1: number, y1: number, color: number?): ()\ndeclare function rectfill(x0: number, y0: number, x1: number, y1: number, color: number?): ()\ndeclare function rrect(x: number, y: number, width: number, height: number, radius: number?, color: number?): ()\ndeclare function rrectfill(x: number, y: number, width: number, height: number, radius: number?, color: number?): ()\n\ndeclare function sget(x: number, y: number): number\ndeclare function sset(x: number, y: number, color: number?): ()\ndeclare fget: ((sprite: number) -> number) & ((sprite: number, flag: number) -> boolean)\ndeclare fset: ((sprite: number, mask: number) -> ()) & ((sprite: number, flag: number, enabled: boolean) -> ())\ndeclare function spr(sprite: number, x: number, y: number, width: number?, height: number?, flipX: boolean?, flipY: boolean?): ()\ndeclare function sspr(sx: number, sy: number, sw: number, sh: number, dx: number, dy: number, dw: number?, dh: number?, flipX: boolean?, flipY: boolean?): ()\ndeclare function mget(x: number, y: number): number\ndeclare function mset(x: number, y: number, sprite: number): ()\ndeclare function map(tileX: number?, tileY: number?, x: number?, y: number?, width: number?, height: number?, layers: number?): ()\ndeclare mapdraw: typeof(map)\ndeclare tline: ((fractionBits: number) -> ()) & ((x0: number, y0: number, x1: number, y1: number, mapX: number, mapY: number, dx: number?, dy: number?, layers: number?) -> ())\n\n-- typeof keeps this declaration compatible with both Luau type solvers.\n-- The new solver infers read-only fields from table.freeze.\ndeclare button: typeof(table.freeze({ left = 0, right = 1, up = 2, down = 3, o = 4, x = 5 }))\ndeclare btn: (() -> number) & ((button: number, player: number?) -> boolean)\ndeclare btnp: (() -> number) & ((button: number, player: number?) -> boolean)\ndeclare function sfx(effect: number, channel: number?, offset: number?, length: number?): number?\ndeclare function music(pattern: number, fade: number?, channels: number?): ()\n\ndeclare function add<T>(list: {T}, item: T, index: number?): T\ndeclare function del<T>(list: {T}, item: T): T?\ndeclare function deli<T>(list: {T}, index: number?): T?\ndeclare function count<T>(list: {T}, item: T?): number\ndeclare function all<T>(list: {T}): () -> T?\ndeclare function foreach<T>(list: {T}, visit: (T) -> ()): ()\n\ndeclare function inext<T>(list: {T}, index: number?): (number?, T)\ndeclare function pack(...: unknown): { [number]: unknown, n: number }\ndeclare function rawlen(value: string | {}): number\n\ndeclare function abs(x: number): number\ndeclare function sgn(x: number): number\ndeclare function flr(x: number): number\ndeclare function ceil(x: number): number\ndeclare function sqrt(x: number): number\ndeclare function sin(turns: number): number\ndeclare function cos(turns: number): number\ndeclare function atan2(dx: number, dy: number): number\ndeclare function min(a: number, b: number): number\ndeclare function max(a: number, b: number): number\ndeclare function mid(a: number, b: number, c: number): number\ndeclare rnd: ((limit: number?) -> number) & (<T>(choices: {T}) -> T?)\ndeclare function srand(seed: number): ()\ndeclare function band(a: number, b: number): number\ndeclare function bor(a: number, b: number): number\ndeclare function bxor(a: number, b: number): number\ndeclare function bnot(x: number): number\ndeclare function shl(x: number, bits: number): number\ndeclare function shr(x: number, bits: number): number\ndeclare function lshr(x: number, bits: number): number\ndeclare function rotl(x: number, bits: number): number\ndeclare function rotr(x: number, bits: number): number\n\ndeclare peek: ((address: number) -> number) & ((address: number, count: number) -> ...number)\ndeclare peek2: ((address: number) -> number) & ((address: number, count: number) -> ...number)\ndeclare peek4: ((address: number) -> number) & ((address: number, count: number) -> ...number)\ndeclare function poke(address: number, value: number, ...: number): ()\ndeclare function poke2(address: number, value: number, ...: number): ()\ndeclare function poke4(address: number, value: number, ...: number): ()\ndeclare function memcpy(destination: number, source: number, bytes: number): ()\ndeclare function memset(address: number, value: number, bytes: number): ()\ndeclare function reload(destination: number?, source: number?, bytes: number?, filename: string?): number\ndeclare function cstore(destination: number?, source: number?, bytes: number?, filename: string?): number\ndeclare function cartdata(id: string): boolean\ndeclare function dget(index: number): number\ndeclare function dset(index: number, value: number): ()\ndeclare function serial(channel: number, address: number, bytes: number?): number\n\ndeclare function tostr(value: unknown?, flags: (number | boolean)?): string\ndeclare function tonum(value: unknown, flags: number?): number?\ndeclare function chr(...: number): string\ndeclare ord: ((text: string, index: number?) -> number?) & ((text: string, index: number?, count: number) -> ...number?)\ndeclare function sub(text: string, first: number, last: (number | boolean)?): string\ndeclare split: ((text: string, separator: (string | number)?, convert: false) -> {string}) & ((text: string, separator: (string | number)?, convert: boolean?) -> {string | number})\n\ndeclare function stat(selector: number): any\ndeclare function t(): number\ndeclare function time(): number\ndeclare function flip(): ()\ndeclare function reset(): ()\ndeclare function run(parameters: string?): ()\ndeclare function stop(message: unknown?): ()\ndeclare function load(filename: string, breadcrumb: string?, parameters: string?): ()\ndeclare function ls(directory: string?): {string}?\ndeclare dir: typeof(ls)\ndeclare trace: ((message: string?, skip: number?) -> string) & ((task: thread, message: string?, skip: number?) -> string)\ndeclare function printh(value: unknown?, filename: string?, overwrite: boolean?, desktop: boolean?): ()\ndeclare function extcmd(command: string, p1: unknown?, p2: unknown?): ()\ndeclare function menuitem(slot: number, label: string?, callback: ((buttons: number) -> ...boolean)?): ()\n\ndeclare function cocreate<A..., R...>(body: (A...) -> R...): thread\ndeclare function coresume(task: thread, ...: any): (boolean, ...any)\ndeclare function costatus(task: thread): string\ndeclare function yield(...: any): ...any\n", ["bindings/teal/pico8.d.tl"] = "global _init: function()\nglobal _update: function()\nglobal _update60: function()\nglobal _draw: function()\n\nglobal type Pico8Print = function(value: any, x_or_col?: number, y?: number, col?: number): number\nglobal type Pico8Load = function(filename: string, breadcrumb?: string, param_str?: string)\n\nlocal record Overloads\n   button: function(): integer\n   button: function(button: number, player?: number): boolean\n   fget: function(sprite: number): integer\n   fget: function(sprite: number, flag: number): boolean\n   fset: function(sprite: number, flags: number)\n   fset: function(sprite: number, flag: number, enabled: boolean)\n   line: function()\n   line: function(x: number, y: number, col?: number)\n   line: function(x0: number, y0: number, x1: number, y1: number, col?: number)\n   pal: function(palette?: number)\n   pal: function(src: number, dst: number, palette?: number): integer\n   pal: function(mapping: {number:number}, palette?: number)\n   palt: function(mask?: number): integer\n   palt: function(col: number, transparent: boolean): boolean\n   rnd: function(limit?: number): number\n   rnd: function<T>(items: {T}): T\n   tline: function(fraction_bits: number)\n   tline: function(x0: number, y0: number, x1: number, y1: number, mx: number, my: number, mdx?: number, mdy?: number, layers?: number)\n   menuitem: function(index: number, label?: string, callback?: function(buttons: integer))\n   menuitem: function(index: number, label: string, callback: function(buttons: integer): boolean)\n   trace: function(message?: string, skip?: number): string\n   trace: function(co: thread, message?: string, skip?: number): string\nend\n\nglobal ls: function(directory?: string): {string}\nglobal dir = ls\nglobal run: function(param_str?: string)\nglobal stop: function(message?: string)\nglobal reset: function()\nglobal flip: function()\nglobal printh: function(value: any, filename?: string, overwrite?: boolean, save_to_desktop?: boolean)\nglobal time: function(): number\nglobal t = time\nglobal stat: function(selector: number): any\nglobal extcmd: function(command: string, p1?: number | string, p2?: number)\nglobal trace = Overloads.trace\n\nglobal camera: function(x?: number, y?: number): number, number\nglobal clip: function(x?: number, y?: number, w?: number, h?: number, intersect?: boolean): number, number, number, number\nglobal cls: function(col?: number)\nglobal color: function(col?: number): integer\nglobal cursor: function(x?: number, y?: number, col?: number): number, number, integer\nglobal pget: function(x: number, y: number): integer\nglobal pset: function(x: number, y: number, col?: number)\nglobal sget: function(x: number, y: number): integer\nglobal sset: function(x: number, y: number, col?: number)\nglobal fget = Overloads.fget\nglobal fset = Overloads.fset\nglobal circ: function(x: number, y: number, radius?: number, col?: number)\nglobal circfill: function(x: number, y: number, radius?: number, col?: number)\nglobal oval: function(x0: number, y0: number, x1: number, y1: number, col?: number)\nglobal ovalfill = oval\nglobal rect: function(x0: number, y0: number, x1: number, y1: number, col?: number)\nglobal rectfill = rect\nglobal rrect: function(x: number, y: number, w: number, h: number, radius?: number, col?: number)\nglobal rrectfill = rrect\nglobal line = Overloads.line\nglobal pal = Overloads.pal\nglobal palt = Overloads.palt\nglobal fillp: function(pattern?: number): number\nglobal spr: function(sprite: number, x: number, y: number, w?: number, h?: number, flip_x?: boolean, flip_y?: boolean)\nglobal sspr: function(sx: number, sy: number, sw: number, sh: number, dx: number, dy: number, dw?: number, dh?: number, flip_x?: boolean, flip_y?: boolean)\n\nglobal add: function<T>(items: {T}, value: T, index?: number): T\nglobal del: function<T>(items: {T}, value: T): T\nglobal deli: function<T>(items: {T}, index?: number): T\nglobal count: function<T>(items: {T}, value?: T): integer\nglobal all: function<T>(items: {T}): function(): T\nglobal foreach: function<T>(items: {T}, visit: function(T))\nglobal inext: function<T>(items: {T}, index?: integer): integer, T\nlocal record Packed\n   {any}\n   n: integer\nend\nglobal pack: function(...: any): Packed\nglobal unpack: function<T>(items: {T}, first?: number, last?: number): T...\n\nlocal record Phase8Button\n   left: integer\n   right: integer\n   up: integer\n   down: integer\n   o: integer\n   x: integer\nend\nglobal button <const>: Phase8Button\nglobal btn = Overloads.button\nglobal btnp = Overloads.button\nglobal sfx: function(effect: number, channel?: number, offset?: number, length?: number): integer\nglobal music: function(pattern: number, fade_ms?: number, channel_mask?: number)\n\nglobal mget: function(tile_x: number, tile_y: number): integer\nglobal mset: function(tile_x: number, tile_y: number, tile: number)\nglobal map: function(tile_x?: number, tile_y?: number, sx?: number, sy?: number, tile_w?: number, tile_h?: number, layers?: number)\nglobal mapdraw = map\nglobal tline = Overloads.tline\n\nglobal peek: function(address: number, count?: number): integer...\nglobal peek2 = peek\nglobal peek4: function(address: number, count?: number): number...\nglobal poke: function(address: number, value: number, ...: number)\nglobal poke2 = poke\nglobal poke4 = poke\nglobal memcpy: function(dest: number, src: number, length: number)\nglobal memset: function(dest: number, byte: number, length: number)\nglobal reload: function(dest?: number, src?: number, length?: number, filename?: string): integer\nglobal cstore = reload\n\nglobal abs: function(x: number): number\nglobal atan2: function(dx: number, dy: number): number\nglobal ceil: function(x: number): integer\nglobal cos: function(turns: number): number\nglobal flr: function(x: number): integer\nglobal max: function(x: number, y: number): number\nglobal mid: function(x: number, y: number, z: number): number\nglobal min: function(x: number, y: number): number\nglobal rnd = Overloads.rnd\nglobal sgn: function(x: number): integer\nglobal sin: function(turns: number): number\nglobal sqrt: function(x: number): number\nglobal srand: function(seed: number)\nglobal band: function(x: number, y: number): number\nglobal bor = band\nglobal bxor = band\nglobal bnot: function(x: number): number\nglobal shl: function(x: number, bits: number): number\nglobal shr = shl\nglobal lshr = shl\nglobal rotl = shl\nglobal rotr = shl\n\nglobal menuitem = Overloads.menuitem\nglobal tostr: function(value?: any, format_flags?: number | boolean): string\nglobal tonum: function(value: any, format_flags?: number): number\nglobal chr: function(code: number, ...: number): string\nglobal ord: function(text: string, index?: number, count?: number): integer...\nglobal sub: function(text: string, first: number, last?: any): string\nglobal split: function(text: string, separator?: string | number, convert_numbers?: boolean): {string | number}\n\nglobal cartdata: function(id: string): boolean\nglobal dget: function(index: number): number\nglobal dset: function(index: number, value: number)\nglobal serial: function(channel: number, address: number, length: number): number\nglobal cocreate: function(body: function): thread\nglobal coresume: function(co: thread, ...: any): boolean, any...\nglobal costatus: function(co: thread): string\nglobal yield: function(...: any): any...\n", ["bindings/typescript/pico8.d.ts"] = "/// <reference types=\"@typescript-to-lua/language-extensions\" />\n/** @noSelfInFile */\n\ndeclare function load(filename: string, breadcrumb?: string, parameters?: string): void;\ndeclare function ls(directory?: string): string[] | undefined;\ndeclare function dir(directory?: string): string[] | undefined;\ndeclare function run(parameters?: string): void;\ndeclare function stop(message?: string): void;\ndeclare function reset(): void;\ndeclare function flip(): void;\ndeclare function assert<T>(condition: T): Exclude<NonNullable<T>, false>;\ndeclare function assert<T, M extends string>(condition: T, message: M): LuaMultiReturn<[Exclude<NonNullable<T>, false>, M]>;\ndeclare function printh(value: unknown, filename?: string, overwrite?: boolean, desktop?: boolean): void;\ndeclare function time(): number;\ndeclare function t(): number;\ndeclare function stat(id: 4 | 6): string;\ndeclare function stat(id: 31 | 100): string | undefined;\ndeclare function stat(id: 30 | 57 | 110 | 120 | 121): boolean;\ndeclare function stat(id: 0 | 1 | 7 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | 26 |\n    32 | 33 | 34 | 36 | 38 | 39 | 46 | 47 | 48 | 49 | 50 | 51 | 52 | 53 | 54 | 55 | 56 |\n    80 | 81 | 82 | 83 | 84 | 85 | 90 | 91 | 92 | 93 | 94 | 95): number;\ndeclare function stat(id: number): number | string | boolean | undefined;\ndeclare function extcmd(command: string, p1?: number | string, p2?: number): void;\ndeclare function menuitem(index: number | undefined, label?: string,\n    callback?: (this: void, buttons: number) => boolean | void): void;\n\ndeclare function camera(): LuaMultiReturn<[number, number]>;\ndeclare function camera(x: number, y: number): LuaMultiReturn<[number, number]>;\ndeclare function clip(): LuaMultiReturn<[number, number, number, number]>;\ndeclare function clip(x: number, y: number, w: number, h: number, intersect?: boolean): LuaMultiReturn<[number, number, number, number]>;\ndeclare function cursor(x?: number, y?: number, col?: number): LuaMultiReturn<[number, number, number]>;\ndeclare function color(col?: number): number;\ndeclare function cls(col?: number): void;\ndeclare function pget(x: number, y: number): number;\ndeclare function pset(x: number, y: number, col?: number): void;\ndeclare function sget(x: number, y: number): number;\ndeclare function sset(x: number, y: number, col?: number): void;\ndeclare function fget(sprite: number): number;\ndeclare function fget(sprite: number, flag: number): boolean;\ndeclare function fset(sprite: number, flags: number): void;\ndeclare function fset(sprite: number, flag: number, value: boolean): void;\ndeclare function print(value: unknown, col?: number): LuaMultiReturn<[number, number]>;\ndeclare function print(value: unknown, x: number, y: number, col?: number): LuaMultiReturn<[number, number]>;\ndeclare function circ(x: number, y: number, radius?: number, col?: number): void;\ndeclare function circfill(x: number, y: number, radius?: number, col?: number): void;\ndeclare function oval(x0: number, y0: number, x1: number, y1: number, col?: number): void;\ndeclare function ovalfill(x0: number, y0: number, x1: number, y1: number, col?: number): void;\ndeclare function rect(x0: number, y0: number, x1: number, y1: number, col?: number): void;\ndeclare function rectfill(x0: number, y0: number, x1: number, y1: number, col?: number): void;\ndeclare function rrect(x: number, y: number, w: number, h: number, radius?: number, col?: number): void;\ndeclare function rrectfill(x: number, y: number, w: number, h: number, radius?: number, col?: number): void;\ndeclare function line(): void;\ndeclare function line(x: number, y: number, col?: number): void;\ndeclare function line(x0: number, y0: number, x1: number, y1: number, col?: number): void;\ndeclare function pal(palette?: number): void;\ndeclare function pal(from: number, to: number, palette?: number): number;\ndeclare function pal(colors: Readonly<Record<number, number>>, palette?: number): void;\ndeclare function palt(mask?: number): number;\ndeclare function palt(col: number, transparent: boolean): boolean;\ndeclare function fillp(pattern?: number): number;\ndeclare function spr(sprite: number, x: number, y: number, w?: number, h?: number, flipX?: boolean, flipY?: boolean): void;\ndeclare function sspr(sx: number, sy: number, sw: number, sh: number, dx: number, dy: number,\n    dw?: number, dh?: number, flipX?: boolean, flipY?: boolean): void;\n\ndeclare function map(tileX?: number, tileY?: number, x?: number, y?: number, w?: number, h?: number, layers?: number): void;\ndeclare const mapdraw: typeof map;\ndeclare function mget(x: number, y: number): number;\ndeclare function mset(x: number, y: number, tile: number): void;\ndeclare function tline(fractionBits: number): void;\ndeclare function tline(x0: number, y0: number, x1: number, y1: number, mx: number, my: number,\n    mdx?: number, mdy?: number, layers?: number): void;\ndeclare const button: {\n    readonly left: 0;\n    readonly right: 1;\n    readonly up: 2;\n    readonly down: 3;\n    readonly o: 4;\n    readonly x: 5;\n};\ndeclare function btn(): number;\ndeclare function btn(button: number, player?: number): boolean;\ndeclare function btnp(): number;\ndeclare function btnp(button: number, player?: number): boolean;\ndeclare function sfx(sound: number, channel?: number, offset?: number, length?: number): number | undefined;\ndeclare function music(pattern: number, fadeMs?: number, channelMask?: number): void;\n\ndeclare function peek(address: number): number;\ndeclare function peek(address: number, count: number): LuaMultiReturn<number[]>;\ndeclare function peek2(address: number): number;\ndeclare function peek2(address: number, count: number): LuaMultiReturn<number[]>;\ndeclare function peek4(address: number): number;\ndeclare function peek4(address: number, count: number): LuaMultiReturn<number[]>;\ndeclare function poke(address: number, first: number, ...rest: number[]): void;\ndeclare function poke2(address: number, first: number, ...rest: number[]): void;\ndeclare function poke4(address: number, first: number, ...rest: number[]): void;\ndeclare function memcpy(dest: number, source: number, length: number): void;\ndeclare function memset(dest: number, byte: number, length: number): void;\ndeclare function reload(): number;\ndeclare function reload(dest: number, source: number, length: number, filename?: string): number;\ndeclare function cstore(): number;\ndeclare function cstore(dest: number, source: number, length: number, filename?: string): number;\ndeclare function cartdata(id: string): boolean;\ndeclare function dget(index: number): number;\ndeclare function dset(index: number, value: number): void;\ndeclare function serial(channel: number, address: number, length: number): number;\ndeclare function serial(channel: 0xff, microseconds: number): void;\n\ndeclare function max(x: number, y: number): number;\ndeclare function min(x: number, y: number): number;\ndeclare function mid(x: number, y: number, z: number): number;\ndeclare function flr(x: number): number;\ndeclare function ceil(x: number): number;\ndeclare function cos(turns: number): number;\ndeclare function sin(turns: number): number;\ndeclare function atan2(dx: number, dy: number): number;\ndeclare function sqrt(x: number): number;\ndeclare function abs(x: number): number;\ndeclare function sgn(x: number): -1 | 1;\ndeclare function rnd(limit?: number): number;\ndeclare function rnd<T>(items: readonly [T, ...T[]]): T;\ndeclare function rnd<T>(items: readonly T[]): T | undefined;\ndeclare function srand(seed: number): void;\ndeclare function band(x: number, y: number): number;\ndeclare function bor(x: number, y: number): number;\ndeclare function bxor(x: number, y: number): number;\ndeclare function bnot(x: number): number;\ndeclare function shl(x: number, bits: number): number;\ndeclare function shr(x: number, bits: number): number;\ndeclare function lshr(x: number, bits: number): number;\ndeclare function rotl(x: number, bits: number): number;\ndeclare function rotr(x: number, bits: number): number;\n\ndeclare function tostr(value?: unknown, flags?: number | boolean): string;\ndeclare function tonum(value: number | boolean): number;\ndeclare function tonum(value: unknown, flags: 4 | 5 | 6 | 7): number;\ndeclare function tonum(value: unknown, flags?: number | boolean): number | undefined;\ndeclare function chr(first: number, ...rest: number[]): string;\ndeclare function ord(text: string, index?: number): number | undefined;\ndeclare function ord(text: string, index: number, count: number): LuaMultiReturn<(number | undefined)[]>;\ndeclare function sub(text: string, first: number, last?: number | boolean): string;\ndeclare function split(text: string, separator: string | number | undefined, convertNumbers: false): string[];\ndeclare function split(text: string, separator?: string | number, convertNumbers?: boolean): (string | number)[];\ndeclare function type(value: unknown): \"nil\" | \"boolean\" | \"number\" | \"string\" | \"table\" | \"function\" | \"thread\" | \"userdata\";\n\ndeclare function add<T>(items: T[], value: T, index?: number): T;\ndeclare function del<T>(items: T[], value: T): T | undefined;\ndeclare function deli<T>(items: T[], index?: number): T | undefined;\ndeclare function count<T>(items: readonly T[], value?: T): number;\ndeclare function all<T>(items: readonly T[]): LuaIterable<T>;\ndeclare function foreach<T>(items: readonly T[], fn: (this: void, value: T) => void): void;\ndeclare function pairs<T>(items: readonly T[]): LuaIterable<LuaMultiReturn<[number, T]>, readonly T[]>;\ndeclare function pairs<T extends object>(table: T): LuaIterable<LuaMultiReturn<[keyof T, T[keyof T]]>, T>;\ndeclare function ipairs<T>(items: readonly T[]): LuaIterable<LuaMultiReturn<[number, T]>, readonly T[]>;\ndeclare function inext<T>(items: readonly T[], index?: number): LuaMultiReturn<[number, T] | [undefined]>;\ndeclare function next<T>(items: readonly T[], index?: number): LuaMultiReturn<[number, T] | [undefined]>;\ndeclare function next<T extends object>(table: T, key?: keyof T): LuaMultiReturn<[keyof T, T[keyof T]] | [undefined]>;\ndeclare function pack<T extends unknown[]>(...args: T): T & { n: number };\ndeclare function unpack<T extends unknown[]>(items: readonly [...T]): LuaMultiReturn<T>;\ndeclare function unpack<T>(items: readonly T[], first: number, last?: number): LuaMultiReturn<T[]>;\ndeclare function select(index: \"#\", ...args: unknown[]): number;\ndeclare function select<T extends unknown[]>(index: number, ...args: T): LuaMultiReturn<T[number][]>;\n\ndeclare function setmetatable<T extends object>(table: T, meta: object | undefined): T;\ndeclare function getmetatable(table: object): unknown;\ndeclare function rawget<T extends object, K extends keyof T>(table: T, key: K): T[K] | undefined;\ndeclare function rawget(table: object, key: unknown): unknown;\ndeclare function rawset<T extends object>(table: T, key: unknown, value: unknown): T;\ndeclare function rawequal(a: unknown, b: unknown): boolean;\ndeclare function rawlen(value: object | string): number;\ninterface Pico8Coroutine { readonly __pico8Thread: unique symbol }\ndeclare function cocreate<A extends unknown[]>(fn: (this: void, ...args: A) => unknown): Pico8Coroutine;\ndeclare function coresume(thread: Pico8Coroutine, ...args: unknown[]): LuaMultiReturn<[true, ...unknown[]] | [false, string]>;\ndeclare function costatus(thread: Pico8Coroutine): \"running\" | \"suspended\" | \"normal\" | \"dead\";\ndeclare function trace(message?: string, skip?: number): string;\ndeclare function trace(thread: Pico8Coroutine, message?: string, skip?: number): string;\n/** @customName yield */\ndeclare function pico8Yield(...values: unknown[]): LuaMultiReturn<unknown[]>;\n", ["examples/fennel"] = "main.fnl phase8.config.lua", ["examples/fennel/main.fnl"] = "(var x nil)\n(var dx nil)\n\n(fn _init []\n  (set (x dx) (values 8 2)))\n\n(fn _update []\n  (set x (+ x dx))\n  (when (>= (math.abs (- x 64)) 56)\n    (set dx (- dx))))\n\n(fn _draw []\n  (cls 1)\n  (circfill x 64 3 10))\n", ["examples/fennel/phase8.config.lua"] = "return { entry = \"main.fnl\" }\n", ["examples/lua"] = "main.lua phase8.config.lua", ["examples/lua/main.lua"] = "local x, dx\n\nlocal function _init()\n  x, dx = 8, 2\nend\n\nlocal function _update()\n  x = x + dx\n  if math.abs(x - 64) >= 56 then\n    dx = -dx\n  end\nend\n\nlocal function _draw()\n  cls(1)\n  circfill(x, 64, 3, 10)\nend\n", ["examples/lua/phase8.config.lua"] = "return { entry = \"main.lua\" }\n", ["examples/luau"] = "main.luau darklua.json phase8.config.lua", ["examples/luau/darklua.json"] = "{\"rules\": [\"remove_types\", \"remove_compound_assignment\"]}\n", ["examples/luau/main.luau"] = "local x: number\nlocal dx: number\n\nlocal function _init()\n  x = 8\n  dx = 2\nend\n\nlocal function _update()\n  x += dx\n  if math.abs(x - 64) >= 56 then\n    dx = -dx\n  end\nend\n\nlocal function _draw()\n  cls(1)\n  circfill(x, 64, 3, 10)\nend\n", ["examples/luau/phase8.config.lua"] = "return { entry = \"main.luau\" }\n", ["examples/moonscript"] = "main.moon phase8.config.lua", ["examples/moonscript/main.moon"] = "local x, dx\n\n_init = ->\n  x, dx = 8, 2\n\n_update = ->\n  x += dx\n  dx = -dx if math.abs(x - 64) >= 56\n\n_draw = ->\n  cls 1\n  circfill x, 64, 3, 10\n", ["examples/moonscript/phase8.config.lua"] = "return { entry = \"main.moon\" }\n", ["examples/pico8"] = "ball.p8 phase8.config.lua", ["examples/pico8/ball.p8"] = "pico-8 cartridge // http://www.pico-8.com\nversion 42\n__lua__\nlocal x,dx\n\nfunction _init()\n  x,dx=8,2\nend\n\nfunction _update()\n  x+=dx\n  if abs(x-64)>=56 then\n    dx=-dx\n  end\nend\n\nfunction _draw()\n  cls(1)\n  circfill(x,64,3,10)\nend\n", ["examples/pico8/phase8.config.lua"] = "return { entry = \"ball.p8\" }\n", ["examples/teal"] = "main.tl tlconfig.lua phase8.config.lua", ["examples/teal/main.tl"] = "local x, dx: integer, integer\n\nlocal function _init()\n   x, dx = 8, 2\nend\n\nlocal function _update()\n   x = x + dx\n   if math.abs(x - 64) >= 56 then\n      dx = -dx\n   end\nend\n\nlocal function _draw()\n   cls(1)\n   circfill(x, 64, 3, 10)\nend\n", ["examples/teal/phase8.config.lua"] = "return { entry = \"main.tl\" }\n", ["examples/teal/tlconfig.lua"] = "return { global_env_def = \"pico8\" }\n", ["examples/typescript"] = "main.ts package.json package-lock.json tsconfig.json phase8.config.lua", ["examples/typescript/main.ts"] = "let x: number;\nlet dx: number;\n\nfunction _init(): void {\n    x = 8;\n    dx = 2;\n}\n\nfunction _update(): void {\n    x += dx;\n    if (Math.abs(x - 64) >= 56) {\n        dx = -dx;\n    }\n}\n\nfunction _draw(): void {\n    cls(1);\n    circfill(x, 64, 3, 10);\n}\n", ["examples/typescript/package-lock.json"] = "{\n  \"name\": \"phase8-typescript-starter\",\n  \"lockfileVersion\": 3,\n  \"requires\": true,\n  \"packages\": {\n    \"\": {\n      \"name\": \"phase8-typescript-starter\",\n      \"devDependencies\": {\n        \"typescript\": \"6.0.2\",\n        \"typescript-to-lua\": \"1.37.5\"\n      }\n    },\n    \"node_modules/@typescript-to-lua/language-extensions\": {\n      \"version\": \"1.19.0\",\n      \"resolved\": \"https://registry.npmjs.org/@typescript-to-lua/language-extensions/-/language-extensions-1.19.0.tgz\",\n      \"integrity\": \"sha512-Os5wOKwviTD4LeqI29N0btYOjokSJ97iCf45EOjIABlb5IwNQy7AE/AqZJobRw3ywHH8+KzJUMkEirWPzh2tUA==\",\n      \"dev\": true,\n      \"license\": \"MIT\"\n    },\n    \"node_modules/enhanced-resolve\": {\n      \"version\": \"5.8.2\",\n      \"resolved\": \"https://registry.npmjs.org/enhanced-resolve/-/enhanced-resolve-5.8.2.tgz\",\n      \"integrity\": \"sha512-F27oB3WuHDzvR2DOGNTaYy0D5o0cnrv8TeI482VM4kYgQd/FT9lUQwuNsJ0oOHtBUq7eiW5ytqzp7nBFknL+GA==\",\n      \"dev\": true,\n      \"license\": \"MIT\",\n      \"dependencies\": {\n        \"graceful-fs\": \"^4.2.4\",\n        \"tapable\": \"^2.2.0\"\n      },\n      \"engines\": {\n        \"node\": \">=10.13.0\"\n      }\n    },\n    \"node_modules/es-errors\": {\n      \"version\": \"1.3.0\",\n      \"resolved\": \"https://registry.npmjs.org/es-errors/-/es-errors-1.3.0.tgz\",\n      \"integrity\": \"sha512-Zf5H2Kxt2xjTvbJvP2ZWLEICxA6j+hAmMzIlypy4xcBg1vKVnx89Wy0GbS+kf5cwCVFFzdCFh2XSCFNULS6csw==\",\n      \"dev\": true,\n      \"license\": \"MIT\",\n      \"engines\": {\n        \"node\": \">= 0.4\"\n      }\n    },\n    \"node_modules/function-bind\": {\n      \"version\": \"1.1.2\",\n      \"resolved\": \"https://registry.npmjs.org/function-bind/-/function-bind-1.1.2.tgz\",\n      \"integrity\": \"sha512-7XHNxH7qX9xG5mIwxkhumTox/MIRNcOgDrxWsMt2pAr23WHp6MrRlN7FBSFpCpr+oVO0F744iUgR82nJMfG2SA==\",\n      \"dev\": true,\n      \"license\": \"MIT\",\n      \"funding\": {\n        \"url\": \"https://github.com/sponsors/ljharb\"\n      }\n    },\n    \"node_modules/graceful-fs\": {\n      \"version\": \"4.2.12\",\n      \"resolved\": \"https://registry.npmjs.org/graceful-fs/-/graceful-fs-4.2.12.tgz\",\n      \"integrity\": \"sha512-iuyGF2E4oafQfPsRrG2wtY2ILupMhvtdrhzrxB+0VcjsPpSPttpfYdjnGFGsTi5MaJFjI1jOKHPQ6UTbTj9TAw==\",\n      \"dev\": true,\n      \"license\": \"BlueOak-1.0.0\"\n    },\n    \"node_modules/hasown\": {\n      \"version\": \"2.0.4\",\n      \"resolved\": \"https://registry.npmjs.org/hasown/-/hasown-2.0.4.tgz\",\n      \"integrity\": \"sha512-T2UbfbBEF32wiepXIsMlTW9+dDYC6wMh/t/vYA4tuOMKqWz/n3vr1NFSxQiyP+zk2mXsoMA/i/7qV6LKut1t1A==\",\n      \"dev\": true,\n      \"license\": \"MIT\",\n      \"dependencies\": {\n        \"function-bind\": \"^1.1.2\"\n      },\n      \"engines\": {\n        \"node\": \">= 0.4\"\n      }\n    },\n    \"node_modules/is-core-module\": {\n      \"version\": \"2.18.0\",\n      \"resolved\": \"https://registry.npmjs.org/is-core-module/-/is-core-module-2.18.0.tgz\",\n      \"integrity\": \"sha512-qyax9fgaKOEC4qK8WZn7Q4IcoZC9RC1O1fFxRcRTq/oMMkWT/uXpqpXa12kzWR409zAt1drYN9N9BO26UmBCmw==\",\n      \"dev\": true,\n      \"license\": \"MIT\",\n      \"dependencies\": {\n        \"hasown\": \"^2.0.4\"\n      },\n      \"engines\": {\n        \"node\": \">= 0.4\"\n      },\n      \"funding\": {\n        \"url\": \"https://github.com/sponsors/ljharb\"\n      }\n    },\n    \"node_modules/path-parse\": {\n      \"version\": \"1.0.7\",\n      \"resolved\": \"https://registry.npmjs.org/path-parse/-/path-parse-1.0.7.tgz\",\n      \"integrity\": \"sha512-LDJzPVEEEPR+y48z93A0Ed0yXb8pAByGWo/k5YYdYgpY2/2EsOsksJrq7lOHxryrVOn1ejG6oAp8ahvOIQD8sw==\",\n      \"dev\": true,\n      \"license\": \"MIT\"\n    },\n    \"node_modules/picomatch\": {\n      \"version\": \"2.3.2\",\n      \"resolved\": \"https://registry.npmjs.org/picomatch/-/picomatch-2.3.2.tgz\",\n      \"integrity\": \"sha512-V7+vQEJ06Z+c5tSye8S+nHUfI51xoXIXjHQ99cQtKUkQqqO1kO/KCJUfZXuB47h/YBlDhah2H3hdUGXn8ie0oA==\",\n      \"dev\": true,\n      \"license\": \"MIT\",\n      \"engines\": {\n        \"node\": \">=8.6\"\n      },\n      \"funding\": {\n        \"url\": \"https://github.com/sponsors/jonschlinkert\"\n      }\n    },\n    \"node_modules/resolve\": {\n      \"version\": \"1.22.14\",\n      \"resolved\": \"https://registry.npmjs.org/resolve/-/resolve-1.22.14.tgz\",\n      \"integrity\": \"sha512-1ZjYvR9sbkiwC5+9QHetqW5HmA2pHRMaoupD01t2HlYnV/vydC2zPwLixhsMieSWVZt0JJRg5LVIk0Ow1D/TrA==\",\n      \"dev\": true,\n      \"license\": \"MIT\",\n      \"dependencies\": {\n        \"es-errors\": \"^1.3.0\",\n        \"is-core-module\": \"^2.18.0\",\n        \"path-parse\": \"^1.0.7\",\n        \"supports-preserve-symlinks-flag\": \"^1.0.0\"\n      },\n      \"bin\": {\n        \"resolve\": \"bin/resolve\"\n      },\n      \"engines\": {\n        \"node\": \">= 0.4\"\n      },\n      \"funding\": {\n        \"url\": \"https://github.com/sponsors/ljharb\"\n      }\n    },\n    \"node_modules/source-map\": {\n      \"version\": \"0.7.6\",\n      \"resolved\": \"https://registry.npmjs.org/source-map/-/source-map-0.7.6.tgz\",\n      \"integrity\": \"sha512-i5uvt8C3ikiWeNZSVZNWcfZPItFQOsYTUAOkcUPGd8DqDy1uOUikjt5dG+uRlwyvR108Fb9DOd4GvXfT0N2/uQ==\",\n      \"dev\": true,\n      \"license\": \"BSD-3-Clause\",\n      \"engines\": {\n        \"node\": \">= 12\"\n      }\n    },\n    \"node_modules/supports-preserve-symlinks-flag\": {\n      \"version\": \"1.0.0\",\n      \"resolved\": \"https://registry.npmjs.org/supports-preserve-symlinks-flag/-/supports-preserve-symlinks-flag-1.0.0.tgz\",\n      \"integrity\": \"sha512-ot0WnXS9fgdkgIcePe6RHNk1WA8+muPa6cSjeR3V8K27q9BB1rTE3R1p7Hv0z1ZyAc8s6Vvv8DIyWf681MAt0w==\",\n      \"dev\": true,\n      \"license\": \"MIT\",\n      \"engines\": {\n        \"node\": \">= 0.4\"\n      },\n      \"funding\": {\n        \"url\": \"https://github.com/sponsors/ljharb\"\n      }\n    },\n    \"node_modules/tapable\": {\n      \"version\": \"2.3.6\",\n      \"resolved\": \"https://registry.npmjs.org/tapable/-/tapable-2.3.6.tgz\",\n      \"integrity\": \"sha512-PLvwBVHOkT+I3o03s88ZTNf9xid1+7kS5qGKxIXUsC8iEfpmvRYCzptLiajDcpbS8tVmMUlAFQk9NdgF1UUQWA==\",\n      \"dev\": true,\n      \"license\": \"MIT\",\n      \"engines\": {\n        \"node\": \">=6\"\n      },\n      \"funding\": {\n        \"type\": \"opencollective\",\n        \"url\": \"https://opencollective.com/webpack\"\n      }\n    },\n    \"node_modules/typescript\": {\n      \"version\": \"6.0.2\",\n      \"resolved\": \"https://registry.npmjs.org/typescript/-/typescript-6.0.2.tgz\",\n      \"integrity\": \"sha512-bGdAIrZ0wiGDo5l8c++HWtbaNCWTS4UTv7RaTH/ThVIgjkveJt83m74bBHMJkuCbslY8ixgLBVZJIOiQlQTjfQ==\",\n      \"dev\": true,\n      \"license\": \"Apache-2.0\",\n      \"bin\": {\n        \"tsc\": \"bin/tsc\",\n        \"tsserver\": \"bin/tsserver\"\n      },\n      \"engines\": {\n        \"node\": \">=14.17\"\n      }\n    },\n    \"node_modules/typescript-to-lua\": {\n      \"version\": \"1.37.5\",\n      \"resolved\": \"https://registry.npmjs.org/typescript-to-lua/-/typescript-to-lua-1.37.5.tgz\",\n      \"integrity\": \"sha512-7Ec9cgreArR/h6aszCgJ3z67e//o6OAQCL86XSoWsTZgDXhUdV7nrk51v1AzRC+yMH5Im944G9NrlzkQlxG4FQ==\",\n      \"dev\": true,\n      \"license\": \"MIT\",\n      \"dependencies\": {\n        \"@typescript-to-lua/language-extensions\": \"1.19.0\",\n        \"enhanced-resolve\": \"5.8.2\",\n        \"picomatch\": \"^2.3.1\",\n        \"resolve\": \"^1.15.1\",\n        \"source-map\": \"^0.7.3\"\n      },\n      \"bin\": {\n        \"tstl\": \"dist/tstl.js\"\n      },\n      \"engines\": {\n        \"node\": \">=16.10.0\"\n      },\n      \"peerDependencies\": {\n        \"typescript\": \"6.0.2\"\n      }\n    }\n  }\n}\n", ["examples/typescript/package.json"] = "{\n  \"name\": \"phase8-typescript-starter\",\n  \"private\": true,\n  \"scripts\": {\n    \"build\": \"tstl\"\n  },\n  \"devDependencies\": {\n    \"typescript\": \"6.0.2\",\n    \"typescript-to-lua\": \"1.37.5\"\n  }\n}\n", ["examples/typescript/phase8.config.lua"] = "return { entry = \"main.ts\" }\n", ["examples/typescript/tsconfig.json"] = "{\n  \"compilerOptions\": {\n    \"strict\": true,\n    \"noEmitOnError\": true,\n    \"lib\": [\"ES2015\"],\n    \"types\": []\n  },\n  \"tstl\": {\n    \"luaTarget\": \"5.3\",\n    \"noHeader\": true,\n    \"noImplicitSelf\": true,\n    \"noImplicitGlobalVariables\": true,\n    \"luaLibImport\": \"require-minimal\"\n  },\n  \"files\": [\"pico8.d.ts\"],\n  \"include\": [\"**/*.ts\"]\n}\n", ["examples/yuescript"] = "main.yue phase8.config.lua", ["examples/yuescript/main.yue"] = "local x, dx\n\n_init = ->\n  x, dx = 8, 2\n\n_update = ->\n  x += dx\n  if math.abs(x - 64) >= 56\n    dx = -dx\n\n_draw = ->\n  cls 1\n  circfill x, 64, 3, 10\n", ["examples/yuescript/phase8.config.lua"] = "return { entry = \"main.yue\" }\n"}
+  return {["bindings/fennel/phase8.lua"] = "-- fennel-ls docset, not game code. Install as\n-- ${XDG_DATA_HOME:-$HOME/.local/share}/fennel-ls/docsets/phase8.lua\n-- and enable :libraries {:phase8 true} in flsproject.fnl.\nlocal function constant(binding, value, doc)\n   return {\n      binding = binding,\n      definition = value,\n      metadata = {['fls/itemKind'] = 'Constant', ['fnl/docstring'] = doc},\n   }\nend\n\nlocal function button(name, value)\n   return constant('button.' .. name, value, 'Button ID ' .. value .. '.')\nend\n\nreturn {\n   screen = {\n      binding = 'screen',\n      metadata = {['fls/itemKind'] = 'Module', ['fnl/docstring'] = 'Screen dimensions in pixels.'},\n      fields = {\n         width = constant('screen.width', 128, 'Screen width in pixels.'),\n         height = constant('screen.height', 128, 'Screen height in pixels.'),\n      },\n   },\n   button = {\n      binding = 'button',\n      metadata = {['fls/itemKind'] = 'Module', ['fnl/docstring'] = 'Button IDs for btn and btnp.'},\n      fields = {\n         left = button('left', 0),\n         right = button('right', 1),\n         up = button('up', 2),\n         down = button('down', 3),\n         o = button('o', 4),\n         x = button('x', 5),\n      },\n   },\n}\n", ["bindings/lua/phase8.config.d.lua"] = "---@meta\n\n---@class (exact) Phase8Asset\n---@field name string Unique sprite name matching `[a-z][a-z0-9_]*`, not a Lua keyword.\n---@field file string Source PNG path.\n---@field region? [integer, integer, integer, integer] Source rectangle in pixels: nonnegative x and y, then positive width and height.\n---@field tile? integer|[integer, integer] Positive tile size in pixels: a square side or {width, height}.\n---@field at? integer First sprite index (0 to 255).\n---@field replace? boolean Allow an occupied slot to be overwritten. Requires `at` when true.\n\n---@class (exact) Phase8PresetProcessor\n---@field preset 'shrinko8'\n---@field args? string[] If supplied, must include standalone `{input}` and `{output}` arguments.\n\n---@class (exact) Phase8CommandProcessor\n---@field command string Executable name or path.\n---@field args? string[] Defaults to `{'{input}', '{output}'}`. Both placeholders must be standalone arguments.\n\n---@class (exact) Phase8Tools\n---@field shrinko8? string\n---@field player? string\n---@field fennel? string\n---@field tl? string\n---@field moonc? string\n---@field yue? string\n---@field darklua? string\n---@field tstl? string\n\n---@class (exact) Phase8Config\n---@field entry string Entry file. Relative paths start at the config directory.\n---@field output? string Output .p8 path. Do not combine with `output_dir`.\n---@field output_dir? string Write game.p8 in this directory.\n---@field cartridge? string Base .p8 text cartridge supplying existing assets.\n---@field assets? Phase8Asset[] PNG imports in allocation order.\n---@field paths? string[] Extra module search paths.\n---@field bundle? boolean Bundle modules (default true).\n---@field shims? boolean Include compatibility helpers.\n---@field lowercase? boolean Lowercase identifiers.\n---@field stats? boolean Report cartridge statistics.\n---@field lint? boolean Run shrinko8 lint. Only with implicit shrinko8 or the preset without `args`.\n---@field minify? boolean Run shrinko8 safe minification. Same restrictions as `lint`.\n---@field processor? 'none'|'shrinko8'|string|Phase8PresetProcessor|Phase8CommandProcessor A preset, executable name or path, or processor table.\n---@field tools? Phase8Tools Executable names or paths.\n", ["bindings/lua/pico8.lua"] = "---@meta\n\n---@class (exact) Phase8Button\n---@field left 0\n---@field right 1\n---@field up 2\n---@field down 3\n---@field o 4\n---@field x 5\n---@type Phase8Button\nbutton = nil\n\n---@class (exact) Phase8Screen\n---@field width 128\n---@field height 128\n---@type Phase8Screen\nscreen = nil\n\n---@param filename string\n---@param breadcrumb? string\n---@param param_str? string\n---@return boolean success\n---@return string? error_message\nfunction load(filename, breadcrumb, param_str) end\n\n---@param directory? string\n---@return string[]? entries\nfunction ls(directory) end\n\n---@param directory? string\n---@return string[]? entries\nfunction dir(directory) end\n\n---@param param_str? string\nfunction run(param_str) end\n\n---@param message? any\nfunction stop(message) end\n\n---@param condition any\n---@param message? string\nfunction assert(condition, message) end\n\n---@overload fun(message?: string, level?: integer): string\n---@param co thread\n---@param message? string\n---@param level? integer\n---@return string traceback\nfunction trace(co, message, level) end\n\nfunction reset() end\n\nfunction flip() end\n\n---@param value? any\n---@param filename? string\n---@param overwrite? boolean\n---@param save_to_desktop? boolean\nfunction printh(value, filename, overwrite, save_to_desktop) end\n\n---@return number seconds\nfunction time() end\n\n---@return number seconds\nfunction t() end\n\n---@overload fun(id: 0|1|7|32|33|34|36|38|39): number\n---@overload fun(id: 4|6|31|124): string\n---@overload fun(id: 30|57|110|120|121): boolean\n---@overload fun(id: 100): string?\n---@param id integer\n---@return number|string|boolean|nil value\nfunction stat(id) end\n\n---@param command string\n---@param p1? number|string\n---@param p2? number\nfunction extcmd(command, p1, p2) end\n\n---@param index integer|nil\n---@param label? string\n---@param callback? fun(buttons: integer): boolean?\nfunction menuitem(index, label, callback) end\n\n---@overload fun(): number, number, number, number\n---@param x number\n---@param y number\n---@param width number\n---@param height number\n---@param intersect? boolean\n---@return number prev_x, number prev_y, number prev_width, number prev_height\nfunction clip(x, y, width, height, intersect) end\n\n---@param x number\n---@param y number\n---@param col? number\nfunction pset(x, y, col) end\n\n---@param x number\n---@param y number\n---@return integer colour\nfunction pget(x, y) end\n\n---@param x number\n---@param y number\n---@return integer colour\nfunction sget(x, y) end\n\n---@param x number\n---@param y number\n---@param col? number\nfunction sset(x, y, col) end\n\n---@overload fun(sprite: integer): integer\n---@param sprite integer\n---@param flag integer\n---@return boolean enabled\nfunction fget(sprite, flag) end\n\n---@overload fun(sprite: integer, flags: integer)\n---@param sprite integer\n---@param flag integer\n---@param enabled boolean\nfunction fset(sprite, flag, enabled) end\n\n---@overload fun(value?: any, col?: number): number, number\n---@param value any\n---@param x number\n---@param y number\n---@param col? number\n---@return number max_x, number max_y\nfunction print(value, x, y, col) end\n\n---@param x number\n---@param y number\n---@param col? number\n---@return number prev_x, number prev_y, number prev_col\nfunction cursor(x, y, col) end\n\n---@param col? number\n---@return number previous\nfunction color(col) end\n\n---@param col? number\nfunction cls(col) end\n\n---@overload fun(): number, number\n---@param x number\n---@param y number\n---@return number prev_x, number prev_y\nfunction camera(x, y) end\n\n---@param x number\n---@param y number\n---@param radius number\n---@param col? number\nfunction circ(x, y, radius, col) end\n\n---@param x number\n---@param y number\n---@param radius number\n---@param col? number\nfunction circfill(x, y, radius, col) end\n\n---@param x0 number\n---@param y0 number\n---@param x1 number\n---@param y1 number\n---@param col? number\nfunction oval(x0, y0, x1, y1, col) end\n\n---@param x0 number\n---@param y0 number\n---@param x1 number\n---@param y1 number\n---@param col? number\nfunction ovalfill(x0, y0, x1, y1, col) end\n\n---@overload fun()\n---@overload fun(x: number, y: number, col?: number)\n---@param x0 number\n---@param y0 number\n---@param x1 number\n---@param y1 number\n---@param col? number\nfunction line(x0, y0, x1, y1, col) end\n\n---@param x0 number\n---@param y0 number\n---@param x1 number\n---@param y1 number\n---@param col? number\nfunction rect(x0, y0, x1, y1, col) end\n\n---@param x0 number\n---@param y0 number\n---@param x1 number\n---@param y1 number\n---@param col? number\nfunction rectfill(x0, y0, x1, y1, col) end\n\n---@param x number\n---@param y number\n---@param width number\n---@param height number\n---@param radius? number\n---@param col? number\nfunction rrect(x, y, width, height, radius, col) end\n\n---@param x number\n---@param y number\n---@param width number\n---@param height number\n---@param radius? number\n---@param col? number\nfunction rrectfill(x, y, width, height, radius, col) end\n\n---@overload fun()\n---@overload fun(palette: integer)\n---@overload fun(colours: table<integer, integer>, palette?: integer)\n---@param source integer\n---@param target integer\n---@param palette? integer\n---@return integer previous\nfunction pal(source, target, palette) end\n\n---@overload fun(): integer\n---@overload fun(mask: integer): integer\n---@param colour integer\n---@param transparent boolean\n---@return boolean previous\nfunction palt(colour, transparent) end\n\n---@param pattern? number\n---@return number previous\nfunction fillp(pattern) end\n\n---@param n integer\n---@param x number\n---@param y number\n---@param width? number\n---@param height? number\n---@param flip_x? boolean\n---@param flip_y? boolean\nfunction spr(n, x, y, width, height, flip_x, flip_y) end\n\n---@param sx number\n---@param sy number\n---@param sw number\n---@param sh number\n---@param dx number\n---@param dy number\n---@param dw? number\n---@param dh? number\n---@param flip_x? boolean\n---@param flip_y? boolean\nfunction sspr(sx, sy, sw, sh, dx, dy, dw, dh, flip_x, flip_y) end\n\n---@param x number\n---@param y number\n---@return integer tile\nfunction mget(x, y) end\n\n---@param x number\n---@param y number\n---@param tile integer\nfunction mset(x, y, tile) end\n\n---@param tile_x? number\n---@param tile_y? number\n---@param sx? number\n---@param sy? number\n---@param tile_w? number\n---@param tile_h? number\n---@param layers? integer\nfunction map(tile_x, tile_y, sx, sy, tile_w, tile_h, layers) end\n\n---@param tile_x? number\n---@param tile_y? number\n---@param sx? number\n---@param sy? number\n---@param tile_w? number\n---@param tile_h? number\n---@param layers? integer\nfunction mapdraw(tile_x, tile_y, sx, sy, tile_w, tile_h, layers) end\n\n---@overload fun(fraction_bits: integer)\n---@param x0 number\n---@param y0 number\n---@param x1 number\n---@param y1 number\n---@param mx number\n---@param my number\n---@param mdx? number\n---@param mdy? number\n---@param layers? integer\nfunction tline(x0, y0, x1, y1, mx, my, mdx, mdy, layers) end\n\n---@overload fun(): integer\n---@param button integer\n---@param player? integer\n---@return boolean held\nfunction btn(button, player) end\n\n---@overload fun(): integer\n---@param button integer\n---@param player? integer\n---@return boolean pressed\nfunction btnp(button, player) end\n\n---@param n integer\n---@param channel? integer\n---@param offset? number\n---@param length? number\n---@return integer? played_on\nfunction sfx(n, channel, offset, length) end\n\n---@param pattern integer\n---@param fade_ms? number\n---@param channel_mask? integer\nfunction music(pattern, fade_ms, channel_mask) end\n\n---@param address integer\n---@param count? integer\n---@return integer ...\nfunction peek(address, count) end\n\n---@param address integer\n---@param count? integer\n---@return integer ...\nfunction peek2(address, count) end\n\n---@param address integer\n---@param count? integer\n---@return number ...\nfunction peek4(address, count) end\n\n---@param address integer\n---@param value integer\n---@param ... integer\nfunction poke(address, value, ...) end\n\n---@param address integer\n---@param value integer\n---@param ... integer\nfunction poke2(address, value, ...) end\n\n---@param address integer\n---@param value number\n---@param ... number\nfunction poke4(address, value, ...) end\n\n---@param dest integer\n---@param source integer\n---@param length integer\nfunction memcpy(dest, source, length) end\n\n---@param dest integer\n---@param value integer\n---@param length integer\nfunction memset(dest, value, length) end\n\n---@overload fun(): integer\n---@param dest integer\n---@param source integer\n---@param length integer\n---@param filename? string\n---@return integer bytes_read\nfunction reload(dest, source, length, filename) end\n\n---@overload fun(): integer\n---@param dest integer\n---@param source integer\n---@param length integer\n---@param filename? string\n---@return integer bytes_written\nfunction cstore(dest, source, length, filename) end\n\n---@param id string\n---@return boolean loaded\nfunction cartdata(id) end\n\n---@param index integer\n---@return number value\nfunction dget(index) end\n\n---@param index integer\n---@param value number\nfunction dset(index, value) end\n\n---@overload fun(channel: 255, delay_us: number): number\n---@param channel integer\n---@param address integer\n---@param length number\n---@return number transferred\nfunction serial(channel, address, length) end\n\n---@generic T\n---@param list T[]\n---@param value T\n---@param index? integer\n---@return T inserted\nfunction add(list, value, index) end\n\n---@generic T\n---@param list T[]\n---@param value T\n---@return T? removed\nfunction del(list, value) end\n\n---@generic T\n---@param list T[]\n---@param index? integer\n---@return T? removed\nfunction deli(list, index) end\n\n---@generic T\n---@param list T[]\n---@param value? T\n---@return integer count\nfunction count(list, value) end\n\n---@generic T\n---@param list T[]\n---@return fun(): T iterator\nfunction all(list) end\n\n---@generic T\n---@param list T[]\n---@param visit fun(value: T)\nfunction foreach(list, visit) end\n\n---@generic K, V\n---@param tbl table<K, V>\n---@param key? K\n---@return K? next_key, V? value\nfunction next(tbl, key) end\n\n---@generic T\n---@param list T[]\n---@param index? integer\n---@return integer? next_index, T? value\nfunction inext(list, index) end\n\n---@generic K, V\n---@param tbl table<K, V>\n---@return fun(state: table<K,V>, key?: K): K, V iterator\n---@return table<K,V> state\n---@return nil initial_key\nfunction pairs(tbl) end\n\n---@generic T\n---@param list T[]\n---@return fun(state: T[], index: integer): integer, T iterator\n---@return T[] state\n---@return integer initial_index\nfunction ipairs(list) end\n\n---@param ... any\n---@return { [integer]: any, n: integer } packed\nfunction pack(...) end\n\n---@generic T\n---@param list T[]\n---@param first? integer\n---@param last? integer\n---@return T ...\nfunction unpack(list, first, last) end\n\n---@overload fun(index: '#', ...: any): integer\n---@param index integer\n---@param ... any\n---@return any ...\nfunction select(index, ...) end\n\n---@generic T: table\n---@param tbl T\n---@param metatable table|nil\n---@return T\nfunction setmetatable(tbl, metatable) end\n\n---@param value any\n---@return any metatable\nfunction getmetatable(value) end\n\n---@generic T: table\n---@param tbl T\n---@param key any\n---@param value any\n---@return T tbl\nfunction rawset(tbl, key, value) end\n\n---@generic K, V\n---@param tbl table<K,V>\n---@param key K\n---@return V? value\nfunction rawget(tbl, key) end\n\n---@param a any\n---@param b any\n---@return boolean equal\nfunction rawequal(a, b) end\n\n---@param value string|table\n---@return integer length\nfunction rawlen(value) end\n\n---@param x? number\n---@param y? number\n---@return number\nfunction max(x, y) end\n\n---@param x? number\n---@param y? number\n---@return number\nfunction min(x, y) end\n\n---@param x? number\n---@param y? number\n---@param z? number\n---@return number\nfunction mid(x, y, z) end\n\n---@param x number\n---@return integer\nfunction flr(x) end\n\n---@param x number\n---@return integer\nfunction ceil(x) end\n\n---@param x number\n---@return number\nfunction abs(x) end\n\n---@param x number\n---@return integer\nfunction sgn(x) end\n\n---@param x number\n---@return number\nfunction sqrt(x) end\n\n---@param turns number\n---@return number\nfunction cos(turns) end\n\n---@param turns number\n---@return number\nfunction sin(turns) end\n\n---@param dx number\n---@param dy number\n---@return number turns\nfunction atan2(dx, dy) end\n\n---@generic T\n---@overload fun(limit?: number): number\n---@param list T[]\n---@return T? value\nfunction rnd(list) end\n\n---@param seed number\nfunction srand(seed) end\n\n---@param x number\n---@param y number\n---@return number\nfunction band(x, y) end\n\n---@param x number\n---@param y number\n---@return number\nfunction bor(x, y) end\n\n---@param x number\n---@param y number\n---@return number\nfunction bxor(x, y) end\n\n---@param x number\n---@return number\nfunction bnot(x) end\n\n---@param x number\n---@param bits integer\n---@return number\nfunction shl(x, bits) end\n\n---@param x number\n---@param bits integer\n---@return number\nfunction shr(x, bits) end\n\n---@param x number\n---@param bits integer\n---@return number\nfunction lshr(x, bits) end\n\n---@param x number\n---@param bits integer\n---@return number\nfunction rotl(x, bits) end\n\n---@param x number\n---@param bits integer\n---@return number\nfunction rotr(x, bits) end\n\n---@param value? any\n---@param flags? integer|boolean\n---@return string\nfunction tostr(value, flags) end\n\n---@param value any\n---@param flags? integer\n---@return number?\nfunction tonum(value, flags) end\n\n---@param first integer\n---@param ... integer\n---@return string\nfunction chr(first, ...) end\n\n---@param text string\n---@param index? integer\n---@param count? integer\n---@return integer? first\n---@return integer ...\nfunction ord(text, index, count) end\n\n---@param text string\n---@param first integer\n---@param last? any\n---@return string\nfunction sub(text, first, last) end\n\n---@overload fun(text: string, separator: string|integer|nil, convert_numbers: false): string[]\n---@param text string\n---@param separator? string|integer\n---@param convert_numbers? boolean\n---@return (number|string)[] fields\nfunction split(text, separator, convert_numbers) end\n\n---@param value any\n---@return string name\nfunction type(value) end\n\n---@param f function\n---@return thread co\nfunction cocreate(f) end\n\n---@param co thread\n---@param ... any\n---@return boolean success\n---@return any ...\nfunction coresume(co, ...) end\n\n---@param co thread\n---@return 'running'|'normal'|'suspended'|'dead' state\nfunction costatus(co) end\n\n---@param ... any\n---@return any ...\nfunction yield(...) end\n", ["bindings/luau/pico8.d.luau"] = "declare clip: (() -> (number, number, number, number)) & ((x: number, y: number, width: number, height: number, intersect: boolean?) -> (number, number, number, number))\ndeclare function cls(color: number?): ()\ndeclare camera: (() -> (number, number)) & ((x: number, y: number) -> (number, number))\ndeclare function cursor(x: number?, y: number?, color: number?): (number, number, number)\ndeclare function color(index: number?): number\ndeclare function pset(x: number, y: number, color: number?): ()\ndeclare function pget(x: number, y: number): number\ndeclare print: ((value: unknown?, color: number?) -> number) & ((value: unknown, x: number, y: number, color: number?) -> number)\ndeclare function fillp(pattern: number?): number\ndeclare pal: ((palette: number?) -> ()) & ((source: number, target: number, palette: number?) -> number) & ((mapping: {number}, palette: number?) -> ())\ndeclare palt: ((mask: number?) -> number) & ((color: number, transparent: boolean) -> boolean)\n\ndeclare line: ((color: number?) -> ()) & ((x: number, y: number, color: number?) -> ()) & ((x0: number, y0: number, x1: number, y1: number, color: number?) -> ())\ndeclare function circ(x: number, y: number, radius: number?, color: number?): ()\ndeclare function circfill(x: number, y: number, radius: number?, color: number?): ()\ndeclare function oval(x0: number, y0: number, x1: number, y1: number, color: number?): ()\ndeclare function ovalfill(x0: number, y0: number, x1: number, y1: number, color: number?): ()\ndeclare function rect(x0: number, y0: number, x1: number, y1: number, color: number?): ()\ndeclare function rectfill(x0: number, y0: number, x1: number, y1: number, color: number?): ()\ndeclare function rrect(x: number, y: number, width: number, height: number, radius: number?, color: number?): ()\ndeclare function rrectfill(x: number, y: number, width: number, height: number, radius: number?, color: number?): ()\n\ndeclare function sget(x: number, y: number): number\ndeclare function sset(x: number, y: number, color: number?): ()\ndeclare fget: ((sprite: number) -> number) & ((sprite: number, flag: number) -> boolean)\ndeclare fset: ((sprite: number, mask: number) -> ()) & ((sprite: number, flag: number, enabled: boolean) -> ())\ndeclare function spr(sprite: number, x: number, y: number, width: number?, height: number?, flipX: boolean?, flipY: boolean?): ()\ndeclare function sspr(sx: number, sy: number, sw: number, sh: number, dx: number, dy: number, dw: number?, dh: number?, flipX: boolean?, flipY: boolean?): ()\ndeclare function mget(x: number, y: number): number\ndeclare function mset(x: number, y: number, sprite: number): ()\ndeclare function map(tileX: number?, tileY: number?, x: number?, y: number?, width: number?, height: number?, layers: number?): ()\ndeclare mapdraw: typeof(map)\ndeclare tline: ((fractionBits: number) -> ()) & ((x0: number, y0: number, x1: number, y1: number, mapX: number, mapY: number, dx: number?, dy: number?, layers: number?) -> ())\n\n-- typeof keeps this declaration compatible with both Luau type solvers.\n-- The new solver infers read-only fields from table.freeze.\ndeclare button: typeof(table.freeze({ left = 0, right = 1, up = 2, down = 3, o = 4, x = 5 }))\ndeclare screen: typeof(table.freeze({ width = 128, height = 128 }))\ndeclare btn: (() -> number) & ((button: number, player: number?) -> boolean)\ndeclare btnp: (() -> number) & ((button: number, player: number?) -> boolean)\ndeclare function sfx(effect: number, channel: number?, offset: number?, length: number?): number?\ndeclare function music(pattern: number, fade: number?, channels: number?): ()\n\ndeclare function add<T>(list: {T}, item: T, index: number?): T\ndeclare function del<T>(list: {T}, item: T): T?\ndeclare function deli<T>(list: {T}, index: number?): T?\ndeclare function count<T>(list: {T}, item: T?): number\ndeclare function all<T>(list: {T}): () -> T?\ndeclare function foreach<T>(list: {T}, visit: (T) -> ()): ()\n\ndeclare function inext<T>(list: {T}, index: number?): (number?, T)\ndeclare function pack(...: unknown): { [number]: unknown, n: number }\ndeclare function rawlen(value: string | {}): number\n\ndeclare function abs(x: number): number\ndeclare function sgn(x: number): number\ndeclare function flr(x: number): number\ndeclare function ceil(x: number): number\ndeclare function sqrt(x: number): number\ndeclare function sin(turns: number): number\ndeclare function cos(turns: number): number\ndeclare function atan2(dx: number, dy: number): number\ndeclare function min(a: number, b: number): number\ndeclare function max(a: number, b: number): number\ndeclare function mid(a: number, b: number, c: number): number\ndeclare rnd: ((limit: number?) -> number) & (<T>(choices: {T}) -> T?)\ndeclare function srand(seed: number): ()\ndeclare function band(a: number, b: number): number\ndeclare function bor(a: number, b: number): number\ndeclare function bxor(a: number, b: number): number\ndeclare function bnot(x: number): number\ndeclare function shl(x: number, bits: number): number\ndeclare function shr(x: number, bits: number): number\ndeclare function lshr(x: number, bits: number): number\ndeclare function rotl(x: number, bits: number): number\ndeclare function rotr(x: number, bits: number): number\n\ndeclare peek: ((address: number) -> number) & ((address: number, count: number) -> ...number)\ndeclare peek2: ((address: number) -> number) & ((address: number, count: number) -> ...number)\ndeclare peek4: ((address: number) -> number) & ((address: number, count: number) -> ...number)\ndeclare function poke(address: number, value: number, ...: number): ()\ndeclare function poke2(address: number, value: number, ...: number): ()\ndeclare function poke4(address: number, value: number, ...: number): ()\ndeclare function memcpy(destination: number, source: number, bytes: number): ()\ndeclare function memset(address: number, value: number, bytes: number): ()\ndeclare function reload(destination: number?, source: number?, bytes: number?, filename: string?): number\ndeclare function cstore(destination: number?, source: number?, bytes: number?, filename: string?): number\ndeclare function cartdata(id: string): boolean\ndeclare function dget(index: number): number\ndeclare function dset(index: number, value: number): ()\ndeclare function serial(channel: number, address: number, bytes: number?): number\n\ndeclare function tostr(value: unknown?, flags: (number | boolean)?): string\ndeclare function tonum(value: unknown, flags: number?): number?\ndeclare function chr(...: number): string\ndeclare ord: ((text: string, index: number?) -> number?) & ((text: string, index: number?, count: number) -> ...number?)\ndeclare function sub(text: string, first: number, last: (number | boolean)?): string\ndeclare split: ((text: string, separator: (string | number)?, convert: false) -> {string}) & ((text: string, separator: (string | number)?, convert: boolean?) -> {string | number})\n\ndeclare function stat(selector: number): any\ndeclare function t(): number\ndeclare function time(): number\ndeclare function flip(): ()\ndeclare function reset(): ()\ndeclare function run(parameters: string?): ()\ndeclare function stop(message: unknown?): ()\ndeclare function load(filename: string, breadcrumb: string?, parameters: string?): ()\ndeclare function ls(directory: string?): {string}?\ndeclare dir: typeof(ls)\ndeclare trace: ((message: string?, skip: number?) -> string) & ((task: thread, message: string?, skip: number?) -> string)\ndeclare function printh(value: unknown?, filename: string?, overwrite: boolean?, desktop: boolean?): ()\ndeclare function extcmd(command: string, p1: unknown?, p2: unknown?): ()\ndeclare function menuitem(slot: number, label: string?, callback: ((buttons: number) -> ...boolean)?): ()\n\ndeclare function cocreate<A..., R...>(body: (A...) -> R...): thread\ndeclare function coresume(task: thread, ...: any): (boolean, ...any)\ndeclare function costatus(task: thread): string\ndeclare function yield(...: any): ...any\n", ["bindings/teal/pico8.d.tl"] = "global _init: function()\nglobal _update: function()\nglobal _update60: function()\nglobal _draw: function()\n\nglobal type Pico8Print = function(value: any, x_or_col?: number, y?: number, col?: number): number\nglobal type Pico8Load = function(filename: string, breadcrumb?: string, param_str?: string)\n\nlocal record Overloads\n   button: function(): integer\n   button: function(button: number, player?: number): boolean\n   fget: function(sprite: number): integer\n   fget: function(sprite: number, flag: number): boolean\n   fset: function(sprite: number, flags: number)\n   fset: function(sprite: number, flag: number, enabled: boolean)\n   line: function()\n   line: function(x: number, y: number, col?: number)\n   line: function(x0: number, y0: number, x1: number, y1: number, col?: number)\n   pal: function(palette?: number)\n   pal: function(src: number, dst: number, palette?: number): integer\n   pal: function(mapping: {number:number}, palette?: number)\n   palt: function(mask?: number): integer\n   palt: function(col: number, transparent: boolean): boolean\n   rnd: function(limit?: number): number\n   rnd: function<T>(items: {T}): T\n   tline: function(fraction_bits: number)\n   tline: function(x0: number, y0: number, x1: number, y1: number, mx: number, my: number, mdx?: number, mdy?: number, layers?: number)\n   menuitem: function(index: number, label?: string, callback?: function(buttons: integer))\n   menuitem: function(index: number, label: string, callback: function(buttons: integer): boolean)\n   trace: function(message?: string, skip?: number): string\n   trace: function(co: thread, message?: string, skip?: number): string\nend\n\nglobal ls: function(directory?: string): {string}\nglobal dir = ls\nglobal run: function(param_str?: string)\nglobal stop: function(message?: string)\nglobal reset: function()\nglobal flip: function()\nglobal printh: function(value: any, filename?: string, overwrite?: boolean, save_to_desktop?: boolean)\nglobal time: function(): number\nglobal t = time\nglobal stat: function(selector: number): any\nglobal extcmd: function(command: string, p1?: number | string, p2?: number)\nglobal trace = Overloads.trace\n\nglobal camera: function(x?: number, y?: number): number, number\nglobal clip: function(x?: number, y?: number, w?: number, h?: number, intersect?: boolean): number, number, number, number\nglobal cls: function(col?: number)\nglobal color: function(col?: number): integer\nglobal cursor: function(x?: number, y?: number, col?: number): number, number, integer\nglobal pget: function(x: number, y: number): integer\nglobal pset: function(x: number, y: number, col?: number)\nglobal sget: function(x: number, y: number): integer\nglobal sset: function(x: number, y: number, col?: number)\nglobal fget = Overloads.fget\nglobal fset = Overloads.fset\nglobal circ: function(x: number, y: number, radius?: number, col?: number)\nglobal circfill: function(x: number, y: number, radius?: number, col?: number)\nglobal oval: function(x0: number, y0: number, x1: number, y1: number, col?: number)\nglobal ovalfill = oval\nglobal rect: function(x0: number, y0: number, x1: number, y1: number, col?: number)\nglobal rectfill = rect\nglobal rrect: function(x: number, y: number, w: number, h: number, radius?: number, col?: number)\nglobal rrectfill = rrect\nglobal line = Overloads.line\nglobal pal = Overloads.pal\nglobal palt = Overloads.palt\nglobal fillp: function(pattern?: number): number\nglobal spr: function(sprite: number, x: number, y: number, w?: number, h?: number, flip_x?: boolean, flip_y?: boolean)\nglobal sspr: function(sx: number, sy: number, sw: number, sh: number, dx: number, dy: number, dw?: number, dh?: number, flip_x?: boolean, flip_y?: boolean)\n\nglobal add: function<T>(items: {T}, value: T, index?: number): T\nglobal del: function<T>(items: {T}, value: T): T\nglobal deli: function<T>(items: {T}, index?: number): T\nglobal count: function<T>(items: {T}, value?: T): integer\nglobal all: function<T>(items: {T}): function(): T\nglobal foreach: function<T>(items: {T}, visit: function(T))\nglobal inext: function<T>(items: {T}, index?: integer): integer, T\nlocal record Packed\n   {any}\n   n: integer\nend\nglobal pack: function(...: any): Packed\nglobal unpack: function<T>(items: {T}, first?: number, last?: number): T...\n\nlocal record Phase8Button\n   left: integer\n   right: integer\n   up: integer\n   down: integer\n   o: integer\n   x: integer\nend\nglobal button <const>: Phase8Button\nlocal record Phase8Screen\n   width: integer\n   height: integer\nend\nglobal screen <const>: Phase8Screen\nglobal btn = Overloads.button\nglobal btnp = Overloads.button\nglobal sfx: function(effect: number, channel?: number, offset?: number, length?: number): integer\nglobal music: function(pattern: number, fade_ms?: number, channel_mask?: number)\n\nglobal mget: function(tile_x: number, tile_y: number): integer\nglobal mset: function(tile_x: number, tile_y: number, tile: number)\nglobal map: function(tile_x?: number, tile_y?: number, sx?: number, sy?: number, tile_w?: number, tile_h?: number, layers?: number)\nglobal mapdraw = map\nglobal tline = Overloads.tline\n\nglobal peek: function(address: number, count?: number): integer...\nglobal peek2 = peek\nglobal peek4: function(address: number, count?: number): number...\nglobal poke: function(address: number, value: number, ...: number)\nglobal poke2 = poke\nglobal poke4 = poke\nglobal memcpy: function(dest: number, src: number, length: number)\nglobal memset: function(dest: number, byte: number, length: number)\nglobal reload: function(dest?: number, src?: number, length?: number, filename?: string): integer\nglobal cstore = reload\n\nglobal abs: function(x: number): number\nglobal atan2: function(dx: number, dy: number): number\nglobal ceil: function(x: number): integer\nglobal cos: function(turns: number): number\nglobal flr: function(x: number): integer\nglobal max: function(x: number, y: number): number\nglobal mid: function(x: number, y: number, z: number): number\nglobal min: function(x: number, y: number): number\nglobal rnd = Overloads.rnd\nglobal sgn: function(x: number): integer\nglobal sin: function(turns: number): number\nglobal sqrt: function(x: number): number\nglobal srand: function(seed: number)\nglobal band: function(x: number, y: number): number\nglobal bor = band\nglobal bxor = band\nglobal bnot: function(x: number): number\nglobal shl: function(x: number, bits: number): number\nglobal shr = shl\nglobal lshr = shl\nglobal rotl = shl\nglobal rotr = shl\n\nglobal menuitem = Overloads.menuitem\nglobal tostr: function(value?: any, format_flags?: number | boolean): string\nglobal tonum: function(value: any, format_flags?: number): number\nglobal chr: function(code: number, ...: number): string\nglobal ord: function(text: string, index?: number, count?: number): integer...\nglobal sub: function(text: string, first: number, last?: any): string\nglobal split: function(text: string, separator?: string | number, convert_numbers?: boolean): {string | number}\n\nglobal cartdata: function(id: string): boolean\nglobal dget: function(index: number): number\nglobal dset: function(index: number, value: number)\nglobal serial: function(channel: number, address: number, length: number): number\nglobal cocreate: function(body: function): thread\nglobal coresume: function(co: thread, ...: any): boolean, any...\nglobal costatus: function(co: thread): string\nglobal yield: function(...: any): any...\n", ["bindings/typescript/pico8.d.ts"] = "/// <reference types=\"@typescript-to-lua/language-extensions\" />\n/** @noSelfInFile */\n\ndeclare function load(filename: string, breadcrumb?: string, parameters?: string): void;\ndeclare function ls(directory?: string): string[] | undefined;\ndeclare function dir(directory?: string): string[] | undefined;\ndeclare function run(parameters?: string): void;\ndeclare function stop(message?: string): void;\ndeclare function reset(): void;\ndeclare function flip(): void;\ndeclare function assert<T>(condition: T): Exclude<NonNullable<T>, false>;\ndeclare function assert<T, M extends string>(condition: T, message: M): LuaMultiReturn<[Exclude<NonNullable<T>, false>, M]>;\ndeclare function printh(value: unknown, filename?: string, overwrite?: boolean, desktop?: boolean): void;\ndeclare function time(): number;\ndeclare function t(): number;\ndeclare function stat(id: 4 | 6): string;\ndeclare function stat(id: 31 | 100): string | undefined;\ndeclare function stat(id: 30 | 57 | 110 | 120 | 121): boolean;\ndeclare function stat(id: 0 | 1 | 7 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | 26 |\n    32 | 33 | 34 | 36 | 38 | 39 | 46 | 47 | 48 | 49 | 50 | 51 | 52 | 53 | 54 | 55 | 56 |\n    80 | 81 | 82 | 83 | 84 | 85 | 90 | 91 | 92 | 93 | 94 | 95): number;\ndeclare function stat(id: number): number | string | boolean | undefined;\ndeclare function extcmd(command: string, p1?: number | string, p2?: number): void;\ndeclare function menuitem(index: number | undefined, label?: string,\n    callback?: (this: void, buttons: number) => boolean | void): void;\n\ndeclare function camera(): LuaMultiReturn<[number, number]>;\ndeclare function camera(x: number, y: number): LuaMultiReturn<[number, number]>;\ndeclare function clip(): LuaMultiReturn<[number, number, number, number]>;\ndeclare function clip(x: number, y: number, w: number, h: number, intersect?: boolean): LuaMultiReturn<[number, number, number, number]>;\ndeclare function cursor(x?: number, y?: number, col?: number): LuaMultiReturn<[number, number, number]>;\ndeclare function color(col?: number): number;\ndeclare function cls(col?: number): void;\ndeclare function pget(x: number, y: number): number;\ndeclare function pset(x: number, y: number, col?: number): void;\ndeclare function sget(x: number, y: number): number;\ndeclare function sset(x: number, y: number, col?: number): void;\ndeclare function fget(sprite: number): number;\ndeclare function fget(sprite: number, flag: number): boolean;\ndeclare function fset(sprite: number, flags: number): void;\ndeclare function fset(sprite: number, flag: number, value: boolean): void;\ndeclare function print(value: unknown, col?: number): LuaMultiReturn<[number, number]>;\ndeclare function print(value: unknown, x: number, y: number, col?: number): LuaMultiReturn<[number, number]>;\ndeclare function circ(x: number, y: number, radius?: number, col?: number): void;\ndeclare function circfill(x: number, y: number, radius?: number, col?: number): void;\ndeclare function oval(x0: number, y0: number, x1: number, y1: number, col?: number): void;\ndeclare function ovalfill(x0: number, y0: number, x1: number, y1: number, col?: number): void;\ndeclare function rect(x0: number, y0: number, x1: number, y1: number, col?: number): void;\ndeclare function rectfill(x0: number, y0: number, x1: number, y1: number, col?: number): void;\ndeclare function rrect(x: number, y: number, w: number, h: number, radius?: number, col?: number): void;\ndeclare function rrectfill(x: number, y: number, w: number, h: number, radius?: number, col?: number): void;\ndeclare function line(): void;\ndeclare function line(x: number, y: number, col?: number): void;\ndeclare function line(x0: number, y0: number, x1: number, y1: number, col?: number): void;\ndeclare function pal(palette?: number): void;\ndeclare function pal(from: number, to: number, palette?: number): number;\ndeclare function pal(colors: Readonly<Record<number, number>>, palette?: number): void;\ndeclare function palt(mask?: number): number;\ndeclare function palt(col: number, transparent: boolean): boolean;\ndeclare function fillp(pattern?: number): number;\ndeclare function spr(sprite: number, x: number, y: number, w?: number, h?: number, flipX?: boolean, flipY?: boolean): void;\ndeclare function sspr(sx: number, sy: number, sw: number, sh: number, dx: number, dy: number,\n    dw?: number, dh?: number, flipX?: boolean, flipY?: boolean): void;\n\ndeclare function map(tileX?: number, tileY?: number, x?: number, y?: number, w?: number, h?: number, layers?: number): void;\ndeclare const mapdraw: typeof map;\ndeclare function mget(x: number, y: number): number;\ndeclare function mset(x: number, y: number, tile: number): void;\ndeclare function tline(fractionBits: number): void;\ndeclare function tline(x0: number, y0: number, x1: number, y1: number, mx: number, my: number,\n    mdx?: number, mdy?: number, layers?: number): void;\ndeclare const button: {\n    readonly left: 0;\n    readonly right: 1;\n    readonly up: 2;\n    readonly down: 3;\n    readonly o: 4;\n    readonly x: 5;\n};\ndeclare const screen: {\n    readonly width: 128;\n    readonly height: 128;\n};\ndeclare function btn(): number;\ndeclare function btn(button: number, player?: number): boolean;\ndeclare function btnp(): number;\ndeclare function btnp(button: number, player?: number): boolean;\ndeclare function sfx(sound: number, channel?: number, offset?: number, length?: number): number | undefined;\ndeclare function music(pattern: number, fadeMs?: number, channelMask?: number): void;\n\ndeclare function peek(address: number): number;\ndeclare function peek(address: number, count: number): LuaMultiReturn<number[]>;\ndeclare function peek2(address: number): number;\ndeclare function peek2(address: number, count: number): LuaMultiReturn<number[]>;\ndeclare function peek4(address: number): number;\ndeclare function peek4(address: number, count: number): LuaMultiReturn<number[]>;\ndeclare function poke(address: number, first: number, ...rest: number[]): void;\ndeclare function poke2(address: number, first: number, ...rest: number[]): void;\ndeclare function poke4(address: number, first: number, ...rest: number[]): void;\ndeclare function memcpy(dest: number, source: number, length: number): void;\ndeclare function memset(dest: number, byte: number, length: number): void;\ndeclare function reload(): number;\ndeclare function reload(dest: number, source: number, length: number, filename?: string): number;\ndeclare function cstore(): number;\ndeclare function cstore(dest: number, source: number, length: number, filename?: string): number;\ndeclare function cartdata(id: string): boolean;\ndeclare function dget(index: number): number;\ndeclare function dset(index: number, value: number): void;\ndeclare function serial(channel: number, address: number, length: number): number;\ndeclare function serial(channel: 0xff, microseconds: number): void;\n\ndeclare function max(x: number, y: number): number;\ndeclare function min(x: number, y: number): number;\ndeclare function mid(x: number, y: number, z: number): number;\ndeclare function flr(x: number): number;\ndeclare function ceil(x: number): number;\ndeclare function cos(turns: number): number;\ndeclare function sin(turns: number): number;\ndeclare function atan2(dx: number, dy: number): number;\ndeclare function sqrt(x: number): number;\ndeclare function abs(x: number): number;\ndeclare function sgn(x: number): -1 | 1;\ndeclare function rnd(limit?: number): number;\ndeclare function rnd<T>(items: readonly [T, ...T[]]): T;\ndeclare function rnd<T>(items: readonly T[]): T | undefined;\ndeclare function srand(seed: number): void;\ndeclare function band(x: number, y: number): number;\ndeclare function bor(x: number, y: number): number;\ndeclare function bxor(x: number, y: number): number;\ndeclare function bnot(x: number): number;\ndeclare function shl(x: number, bits: number): number;\ndeclare function shr(x: number, bits: number): number;\ndeclare function lshr(x: number, bits: number): number;\ndeclare function rotl(x: number, bits: number): number;\ndeclare function rotr(x: number, bits: number): number;\n\ndeclare function tostr(value?: unknown, flags?: number | boolean): string;\ndeclare function tonum(value: number | boolean): number;\ndeclare function tonum(value: unknown, flags: 4 | 5 | 6 | 7): number;\ndeclare function tonum(value: unknown, flags?: number | boolean): number | undefined;\ndeclare function chr(first: number, ...rest: number[]): string;\ndeclare function ord(text: string, index?: number): number | undefined;\ndeclare function ord(text: string, index: number, count: number): LuaMultiReturn<(number | undefined)[]>;\ndeclare function sub(text: string, first: number, last?: number | boolean): string;\ndeclare function split(text: string, separator: string | number | undefined, convertNumbers: false): string[];\ndeclare function split(text: string, separator?: string | number, convertNumbers?: boolean): (string | number)[];\ndeclare function type(value: unknown): \"nil\" | \"boolean\" | \"number\" | \"string\" | \"table\" | \"function\" | \"thread\" | \"userdata\";\n\ndeclare function add<T>(items: T[], value: T, index?: number): T;\ndeclare function del<T>(items: T[], value: T): T | undefined;\ndeclare function deli<T>(items: T[], index?: number): T | undefined;\ndeclare function count<T>(items: readonly T[], value?: T): number;\ndeclare function all<T>(items: readonly T[]): LuaIterable<T>;\ndeclare function foreach<T>(items: readonly T[], fn: (this: void, value: T) => void): void;\ndeclare function pairs<T>(items: readonly T[]): LuaIterable<LuaMultiReturn<[number, T]>, readonly T[]>;\ndeclare function pairs<T extends object>(table: T): LuaIterable<LuaMultiReturn<[keyof T, T[keyof T]]>, T>;\ndeclare function ipairs<T>(items: readonly T[]): LuaIterable<LuaMultiReturn<[number, T]>, readonly T[]>;\ndeclare function inext<T>(items: readonly T[], index?: number): LuaMultiReturn<[number, T] | [undefined]>;\ndeclare function next<T>(items: readonly T[], index?: number): LuaMultiReturn<[number, T] | [undefined]>;\ndeclare function next<T extends object>(table: T, key?: keyof T): LuaMultiReturn<[keyof T, T[keyof T]] | [undefined]>;\ndeclare function pack<T extends unknown[]>(...args: T): T & { n: number };\ndeclare function unpack<T extends unknown[]>(items: readonly [...T]): LuaMultiReturn<T>;\ndeclare function unpack<T>(items: readonly T[], first: number, last?: number): LuaMultiReturn<T[]>;\ndeclare function select(index: \"#\", ...args: unknown[]): number;\ndeclare function select<T extends unknown[]>(index: number, ...args: T): LuaMultiReturn<T[number][]>;\n\ndeclare function setmetatable<T extends object>(table: T, meta: object | undefined): T;\ndeclare function getmetatable(table: object): unknown;\ndeclare function rawget<T extends object, K extends keyof T>(table: T, key: K): T[K] | undefined;\ndeclare function rawget(table: object, key: unknown): unknown;\ndeclare function rawset<T extends object>(table: T, key: unknown, value: unknown): T;\ndeclare function rawequal(a: unknown, b: unknown): boolean;\ndeclare function rawlen(value: object | string): number;\ninterface Pico8Coroutine { readonly __pico8Thread: unique symbol }\ndeclare function cocreate<A extends unknown[]>(fn: (this: void, ...args: A) => unknown): Pico8Coroutine;\ndeclare function coresume(thread: Pico8Coroutine, ...args: unknown[]): LuaMultiReturn<[true, ...unknown[]] | [false, string]>;\ndeclare function costatus(thread: Pico8Coroutine): \"running\" | \"suspended\" | \"normal\" | \"dead\";\ndeclare function trace(message?: string, skip?: number): string;\ndeclare function trace(thread: Pico8Coroutine, message?: string, skip?: number): string;\n/** @customName yield */\ndeclare function pico8Yield(...values: unknown[]): LuaMultiReturn<unknown[]>;\n", ["examples/fennel"] = "main.fnl phase8.config.lua", ["examples/fennel/main.fnl"] = "(var x nil)\n(var dx nil)\n\n(fn _init []\n  (set (x dx) (values 8 2)))\n\n(fn _update []\n  (set x (+ x dx))\n  (when (>= (math.abs (- x 64)) 56)\n    (set dx (- dx))))\n\n(fn _draw []\n  (cls 1)\n  (circfill x 64 3 10))\n", ["examples/fennel/phase8.config.lua"] = "return { entry = \"main.fnl\" }\n", ["examples/lua"] = "main.lua phase8.config.lua", ["examples/lua/main.lua"] = "local x, dx\n\nlocal function _init()\n  x, dx = 8, 2\nend\n\nlocal function _update()\n  x = x + dx\n  if math.abs(x - 64) >= 56 then\n    dx = -dx\n  end\nend\n\nlocal function _draw()\n  cls(1)\n  circfill(x, 64, 3, 10)\nend\n", ["examples/lua/phase8.config.lua"] = "return { entry = \"main.lua\" }\n", ["examples/luau"] = "main.luau darklua.json phase8.config.lua", ["examples/luau/darklua.json"] = "{\"rules\": [\"remove_types\", \"remove_compound_assignment\"]}\n", ["examples/luau/main.luau"] = "local x: number\nlocal dx: number\n\nlocal function _init()\n  x = 8\n  dx = 2\nend\n\nlocal function _update()\n  x += dx\n  if math.abs(x - 64) >= 56 then\n    dx = -dx\n  end\nend\n\nlocal function _draw()\n  cls(1)\n  circfill(x, 64, 3, 10)\nend\n", ["examples/luau/phase8.config.lua"] = "return { entry = \"main.luau\" }\n", ["examples/moonscript"] = "main.moon phase8.config.lua", ["examples/moonscript/main.moon"] = "local x, dx\n\n_init = ->\n  x, dx = 8, 2\n\n_update = ->\n  x += dx\n  dx = -dx if math.abs(x - 64) >= 56\n\n_draw = ->\n  cls 1\n  circfill x, 64, 3, 10\n", ["examples/moonscript/phase8.config.lua"] = "return { entry = \"main.moon\" }\n", ["examples/pico8"] = "ball.p8 phase8.config.lua", ["examples/pico8/ball.p8"] = "pico-8 cartridge // http://www.pico-8.com\nversion 42\n__lua__\nlocal x,dx\n\nfunction _init()\n  x,dx=8,2\nend\n\nfunction _update()\n  x+=dx\n  if abs(x-64)>=56 then\n    dx=-dx\n  end\nend\n\nfunction _draw()\n  cls(1)\n  circfill(x,64,3,10)\nend\n", ["examples/pico8/phase8.config.lua"] = "return { entry = \"ball.p8\" }\n", ["examples/teal"] = "main.tl tlconfig.lua phase8.config.lua", ["examples/teal/main.tl"] = "local x, dx: integer, integer\n\nlocal function _init()\n   x, dx = 8, 2\nend\n\nlocal function _update()\n   x = x + dx\n   if math.abs(x - 64) >= 56 then\n      dx = -dx\n   end\nend\n\nlocal function _draw()\n   cls(1)\n   circfill(x, 64, 3, 10)\nend\n", ["examples/teal/phase8.config.lua"] = "return { entry = \"main.tl\" }\n", ["examples/teal/tlconfig.lua"] = "return { global_env_def = \"pico8\" }\n", ["examples/typescript"] = "main.ts package.json package-lock.json tsconfig.json phase8.config.lua", ["examples/typescript/main.ts"] = "let x: number;\nlet dx: number;\n\nfunction _init(): void {\n    x = 8;\n    dx = 2;\n}\n\nfunction _update(): void {\n    x += dx;\n    if (Math.abs(x - 64) >= 56) {\n        dx = -dx;\n    }\n}\n\nfunction _draw(): void {\n    cls(1);\n    circfill(x, 64, 3, 10);\n}\n", ["examples/typescript/package-lock.json"] = "{\n  \"name\": \"phase8-typescript-starter\",\n  \"lockfileVersion\": 3,\n  \"requires\": true,\n  \"packages\": {\n    \"\": {\n      \"name\": \"phase8-typescript-starter\",\n      \"devDependencies\": {\n        \"typescript\": \"6.0.2\",\n        \"typescript-to-lua\": \"1.37.5\"\n      }\n    },\n    \"node_modules/@typescript-to-lua/language-extensions\": {\n      \"version\": \"1.19.0\",\n      \"resolved\": \"https://registry.npmjs.org/@typescript-to-lua/language-extensions/-/language-extensions-1.19.0.tgz\",\n      \"integrity\": \"sha512-Os5wOKwviTD4LeqI29N0btYOjokSJ97iCf45EOjIABlb5IwNQy7AE/AqZJobRw3ywHH8+KzJUMkEirWPzh2tUA==\",\n      \"dev\": true,\n      \"license\": \"MIT\"\n    },\n    \"node_modules/enhanced-resolve\": {\n      \"version\": \"5.8.2\",\n      \"resolved\": \"https://registry.npmjs.org/enhanced-resolve/-/enhanced-resolve-5.8.2.tgz\",\n      \"integrity\": \"sha512-F27oB3WuHDzvR2DOGNTaYy0D5o0cnrv8TeI482VM4kYgQd/FT9lUQwuNsJ0oOHtBUq7eiW5ytqzp7nBFknL+GA==\",\n      \"dev\": true,\n      \"license\": \"MIT\",\n      \"dependencies\": {\n        \"graceful-fs\": \"^4.2.4\",\n        \"tapable\": \"^2.2.0\"\n      },\n      \"engines\": {\n        \"node\": \">=10.13.0\"\n      }\n    },\n    \"node_modules/es-errors\": {\n      \"version\": \"1.3.0\",\n      \"resolved\": \"https://registry.npmjs.org/es-errors/-/es-errors-1.3.0.tgz\",\n      \"integrity\": \"sha512-Zf5H2Kxt2xjTvbJvP2ZWLEICxA6j+hAmMzIlypy4xcBg1vKVnx89Wy0GbS+kf5cwCVFFzdCFh2XSCFNULS6csw==\",\n      \"dev\": true,\n      \"license\": \"MIT\",\n      \"engines\": {\n        \"node\": \">= 0.4\"\n      }\n    },\n    \"node_modules/function-bind\": {\n      \"version\": \"1.1.2\",\n      \"resolved\": \"https://registry.npmjs.org/function-bind/-/function-bind-1.1.2.tgz\",\n      \"integrity\": \"sha512-7XHNxH7qX9xG5mIwxkhumTox/MIRNcOgDrxWsMt2pAr23WHp6MrRlN7FBSFpCpr+oVO0F744iUgR82nJMfG2SA==\",\n      \"dev\": true,\n      \"license\": \"MIT\",\n      \"funding\": {\n        \"url\": \"https://github.com/sponsors/ljharb\"\n      }\n    },\n    \"node_modules/graceful-fs\": {\n      \"version\": \"4.2.12\",\n      \"resolved\": \"https://registry.npmjs.org/graceful-fs/-/graceful-fs-4.2.12.tgz\",\n      \"integrity\": \"sha512-iuyGF2E4oafQfPsRrG2wtY2ILupMhvtdrhzrxB+0VcjsPpSPttpfYdjnGFGsTi5MaJFjI1jOKHPQ6UTbTj9TAw==\",\n      \"dev\": true,\n      \"license\": \"BlueOak-1.0.0\"\n    },\n    \"node_modules/hasown\": {\n      \"version\": \"2.0.4\",\n      \"resolved\": \"https://registry.npmjs.org/hasown/-/hasown-2.0.4.tgz\",\n      \"integrity\": \"sha512-T2UbfbBEF32wiepXIsMlTW9+dDYC6wMh/t/vYA4tuOMKqWz/n3vr1NFSxQiyP+zk2mXsoMA/i/7qV6LKut1t1A==\",\n      \"dev\": true,\n      \"license\": \"MIT\",\n      \"dependencies\": {\n        \"function-bind\": \"^1.1.2\"\n      },\n      \"engines\": {\n        \"node\": \">= 0.4\"\n      }\n    },\n    \"node_modules/is-core-module\": {\n      \"version\": \"2.18.0\",\n      \"resolved\": \"https://registry.npmjs.org/is-core-module/-/is-core-module-2.18.0.tgz\",\n      \"integrity\": \"sha512-qyax9fgaKOEC4qK8WZn7Q4IcoZC9RC1O1fFxRcRTq/oMMkWT/uXpqpXa12kzWR409zAt1drYN9N9BO26UmBCmw==\",\n      \"dev\": true,\n      \"license\": \"MIT\",\n      \"dependencies\": {\n        \"hasown\": \"^2.0.4\"\n      },\n      \"engines\": {\n        \"node\": \">= 0.4\"\n      },\n      \"funding\": {\n        \"url\": \"https://github.com/sponsors/ljharb\"\n      }\n    },\n    \"node_modules/path-parse\": {\n      \"version\": \"1.0.7\",\n      \"resolved\": \"https://registry.npmjs.org/path-parse/-/path-parse-1.0.7.tgz\",\n      \"integrity\": \"sha512-LDJzPVEEEPR+y48z93A0Ed0yXb8pAByGWo/k5YYdYgpY2/2EsOsksJrq7lOHxryrVOn1ejG6oAp8ahvOIQD8sw==\",\n      \"dev\": true,\n      \"license\": \"MIT\"\n    },\n    \"node_modules/picomatch\": {\n      \"version\": \"2.3.2\",\n      \"resolved\": \"https://registry.npmjs.org/picomatch/-/picomatch-2.3.2.tgz\",\n      \"integrity\": \"sha512-V7+vQEJ06Z+c5tSye8S+nHUfI51xoXIXjHQ99cQtKUkQqqO1kO/KCJUfZXuB47h/YBlDhah2H3hdUGXn8ie0oA==\",\n      \"dev\": true,\n      \"license\": \"MIT\",\n      \"engines\": {\n        \"node\": \">=8.6\"\n      },\n      \"funding\": {\n        \"url\": \"https://github.com/sponsors/jonschlinkert\"\n      }\n    },\n    \"node_modules/resolve\": {\n      \"version\": \"1.22.14\",\n      \"resolved\": \"https://registry.npmjs.org/resolve/-/resolve-1.22.14.tgz\",\n      \"integrity\": \"sha512-1ZjYvR9sbkiwC5+9QHetqW5HmA2pHRMaoupD01t2HlYnV/vydC2zPwLixhsMieSWVZt0JJRg5LVIk0Ow1D/TrA==\",\n      \"dev\": true,\n      \"license\": \"MIT\",\n      \"dependencies\": {\n        \"es-errors\": \"^1.3.0\",\n        \"is-core-module\": \"^2.18.0\",\n        \"path-parse\": \"^1.0.7\",\n        \"supports-preserve-symlinks-flag\": \"^1.0.0\"\n      },\n      \"bin\": {\n        \"resolve\": \"bin/resolve\"\n      },\n      \"engines\": {\n        \"node\": \">= 0.4\"\n      },\n      \"funding\": {\n        \"url\": \"https://github.com/sponsors/ljharb\"\n      }\n    },\n    \"node_modules/source-map\": {\n      \"version\": \"0.7.6\",\n      \"resolved\": \"https://registry.npmjs.org/source-map/-/source-map-0.7.6.tgz\",\n      \"integrity\": \"sha512-i5uvt8C3ikiWeNZSVZNWcfZPItFQOsYTUAOkcUPGd8DqDy1uOUikjt5dG+uRlwyvR108Fb9DOd4GvXfT0N2/uQ==\",\n      \"dev\": true,\n      \"license\": \"BSD-3-Clause\",\n      \"engines\": {\n        \"node\": \">= 12\"\n      }\n    },\n    \"node_modules/supports-preserve-symlinks-flag\": {\n      \"version\": \"1.0.0\",\n      \"resolved\": \"https://registry.npmjs.org/supports-preserve-symlinks-flag/-/supports-preserve-symlinks-flag-1.0.0.tgz\",\n      \"integrity\": \"sha512-ot0WnXS9fgdkgIcePe6RHNk1WA8+muPa6cSjeR3V8K27q9BB1rTE3R1p7Hv0z1ZyAc8s6Vvv8DIyWf681MAt0w==\",\n      \"dev\": true,\n      \"license\": \"MIT\",\n      \"engines\": {\n        \"node\": \">= 0.4\"\n      },\n      \"funding\": {\n        \"url\": \"https://github.com/sponsors/ljharb\"\n      }\n    },\n    \"node_modules/tapable\": {\n      \"version\": \"2.3.6\",\n      \"resolved\": \"https://registry.npmjs.org/tapable/-/tapable-2.3.6.tgz\",\n      \"integrity\": \"sha512-PLvwBVHOkT+I3o03s88ZTNf9xid1+7kS5qGKxIXUsC8iEfpmvRYCzptLiajDcpbS8tVmMUlAFQk9NdgF1UUQWA==\",\n      \"dev\": true,\n      \"license\": \"MIT\",\n      \"engines\": {\n        \"node\": \">=6\"\n      },\n      \"funding\": {\n        \"type\": \"opencollective\",\n        \"url\": \"https://opencollective.com/webpack\"\n      }\n    },\n    \"node_modules/typescript\": {\n      \"version\": \"6.0.2\",\n      \"resolved\": \"https://registry.npmjs.org/typescript/-/typescript-6.0.2.tgz\",\n      \"integrity\": \"sha512-bGdAIrZ0wiGDo5l8c++HWtbaNCWTS4UTv7RaTH/ThVIgjkveJt83m74bBHMJkuCbslY8ixgLBVZJIOiQlQTjfQ==\",\n      \"dev\": true,\n      \"license\": \"Apache-2.0\",\n      \"bin\": {\n        \"tsc\": \"bin/tsc\",\n        \"tsserver\": \"bin/tsserver\"\n      },\n      \"engines\": {\n        \"node\": \">=14.17\"\n      }\n    },\n    \"node_modules/typescript-to-lua\": {\n      \"version\": \"1.37.5\",\n      \"resolved\": \"https://registry.npmjs.org/typescript-to-lua/-/typescript-to-lua-1.37.5.tgz\",\n      \"integrity\": \"sha512-7Ec9cgreArR/h6aszCgJ3z67e//o6OAQCL86XSoWsTZgDXhUdV7nrk51v1AzRC+yMH5Im944G9NrlzkQlxG4FQ==\",\n      \"dev\": true,\n      \"license\": \"MIT\",\n      \"dependencies\": {\n        \"@typescript-to-lua/language-extensions\": \"1.19.0\",\n        \"enhanced-resolve\": \"5.8.2\",\n        \"picomatch\": \"^2.3.1\",\n        \"resolve\": \"^1.15.1\",\n        \"source-map\": \"^0.7.3\"\n      },\n      \"bin\": {\n        \"tstl\": \"dist/tstl.js\"\n      },\n      \"engines\": {\n        \"node\": \">=16.10.0\"\n      },\n      \"peerDependencies\": {\n        \"typescript\": \"6.0.2\"\n      }\n    }\n  }\n}\n", ["examples/typescript/package.json"] = "{\n  \"name\": \"phase8-typescript-starter\",\n  \"private\": true,\n  \"scripts\": {\n    \"build\": \"tstl\"\n  },\n  \"devDependencies\": {\n    \"typescript\": \"6.0.2\",\n    \"typescript-to-lua\": \"1.37.5\"\n  }\n}\n", ["examples/typescript/phase8.config.lua"] = "return { entry = \"main.ts\" }\n", ["examples/typescript/tsconfig.json"] = "{\n  \"compilerOptions\": {\n    \"strict\": true,\n    \"noEmitOnError\": true,\n    \"lib\": [\"ES2015\"],\n    \"types\": []\n  },\n  \"tstl\": {\n    \"luaTarget\": \"5.3\",\n    \"noHeader\": true,\n    \"noImplicitSelf\": true,\n    \"noImplicitGlobalVariables\": true,\n    \"luaLibImport\": \"require-minimal\"\n  },\n  \"files\": [\"pico8.d.ts\"],\n  \"include\": [\"**/*.ts\"]\n}\n", ["examples/yuescript"] = "main.yue phase8.config.lua", ["examples/yuescript/main.yue"] = "local x, dx\n\n_init = ->\n  x, dx = 8, 2\n\n_update = ->\n  x += dx\n  if math.abs(x - 64) >= 56\n    dx = -dx\n\n_draw = ->\n  cls 1\n  circfill x, 64, 3, 10\n", ["examples/yuescript/phase8.config.lua"] = "return { entry = \"main.yue\" }\n"}
 end
 package.preload["src.native"] = package.preload["src.native"] or function(...)
   local function scan(text)
@@ -2697,13 +2708,13 @@ package.preload["src.native"] = package.preload["src.native"] or function(...)
       elseif ((c == "\"") or (c == "'")) then
         i = (i + 1)
         while ((i <= #text) and (text:sub(i, i) ~= c)) do
-          local _335_
+          local _338_
           if (text:sub(i, i) == "\\") then
-            _335_ = 2
+            _338_ = 2
           else
-            _335_ = 1
+            _338_ = 1
           end
-          i = (i + _335_)
+          i = (i + _338_)
         end
         i = (i + 1)
         prev = "string"
@@ -2715,7 +2726,8 @@ package.preload["src.native"] = package.preload["src.native"] or function(...)
       else
         local start, stop = text:find("^[%w_\30\31\128-\255]+", i)
         if start then
-          if ((text:sub(i, stop) == "button") and (prev ~= ".") and (prev ~= ":")) then
+          local word = text:sub(i, stop)
+          if (((word == "button") or (word == "screen")) and (prev ~= ".") and (prev ~= ":")) then
             candidate = true
           else
           end
@@ -2734,7 +2746,7 @@ package.preload["src.native"] = package.preload["src.native"] or function(...)
     if includes then
       return "include\n"
     elseif candidate then
-      return "left 0\nright 1\nup 2\ndown 3\no 4\nx 5\n"
+      return "button down 3\nbutton left 0\nbutton o 4\nbutton right 1\nbutton up 2\nbutton x 5\nscreen height 128\nscreen width 128\n"
     else
       return ""
     end
@@ -2767,24 +2779,24 @@ elseif ((arg[1] == "init") or (arg[1] == "editor")) then
     return print(help)
   elseif (init_3f and (#arg == 2) and language:match("^[a-z0-9]+$")) then
     local ok, _, status = os.execute(("phase8-project init " .. language))
-    local function _331_(...)
+    local function _334_(...)
       if ok then
         return 0
       else
         return (status or 1)
       end
     end
-    return os.exit(_331_(...))
+    return os.exit(_334_(...))
   elseif (not init_3f and (#arg == 1)) then
     local ok, _, status = os.execute("phase8-project editor")
-    local function _332_(...)
+    local function _335_(...)
       if ok then
         return 0
       else
         return (status or 1)
       end
     end
-    return os.exit(_332_(...))
+    return os.exit(_335_(...))
   else
     io.stderr:write(help, "\n")
     return os.exit(2)
@@ -2802,20 +2814,20 @@ elseif ((1 == #arg) and ((arg[1] == "types") or (arg[1] == "--editor-types"))) t
 elseif ((1 == #arg) and ((arg[1] == "--help") or (arg[1] == "-h"))) then
   return print(usage)
 elseif ((2 == #arg) and ((arg[2] == "--help") or (arg[2] == "-h")) and ((arg[1] == "run") or (arg[1] == "build") or (arg[1] == "dev") or (arg[1] == "types"))) then
-  local _343_
+  local _346_
   if ((arg[1] == "run") or (arg[1] == "dev")) then
-    _343_ = " [entry]"
+    _346_ = " [entry]"
   else
-    _343_ = ""
+    _346_ = ""
   end
-  return print(("Usage: phase8 " .. arg[1] .. _343_))
+  return print(("Usage: phase8 " .. arg[1] .. _346_))
 elseif ((arg[1] == "run") or (arg[1] == "build") or (arg[1] == "dev") or (arg[1] == "types")) then
   local command
   if (arg[1] == "dev") then
-    local case_345_ = #arg
-    if (case_345_ == 1) then
+    local case_348_ = #arg
+    if (case_348_ == 1) then
       command = "exec phase8-dev"
-    elseif (case_345_ == 2) then
+    elseif (case_348_ == 2) then
       command = ("exec phase8-dev '" .. string.gsub(arg[2], "'", "'\\''") .. "'")
     else
       command = nil
@@ -2833,14 +2845,14 @@ elseif ((arg[1] == "run") or (arg[1] == "build") or (arg[1] == "dev") or (arg[1]
   else
   end
   local ok, _, status = os.execute(command)
-  local function _349_(...)
+  local function _352_(...)
     if ok then
       return 0
     else
       return (status or 1)
     end
   end
-  return os.exit(_349_(...))
+  return os.exit(_352_(...))
 else
   local ok, err = pcall(main, arg)
   if not ok then

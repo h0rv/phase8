@@ -80,30 +80,33 @@
     (when (and winner (< n.first winner.first)) (tset private n true)))
   (values exported private))
 
-(macro button-indices []
-  (with-open [f (assert (io.open "bindings/buttons.txt"))]
+(macro fields [path]
+  (with-open [f (assert (io.open path))]
     (collect [line (f:lines)]
-      (let [(name value) (line:match "^(%l+) (%d)$")]
+      (let [(name value) (line:match "^(%l+) (%d+)$")]
         (values name (assert (tonumber value)))))))
 
-(local buttons (button-indices))
+(local namespaces
+       {:button {:name :button :fields (fields "bindings/buttons.txt")}
+        :screen {:name :screen :fields (fields "bindings/screen.txt")}})
 
 ;; A chunk can supply its own global, even after defining a closure that
 ;; reads it. A write to a root local of the same name is not a global write.
-(fn owns-button? [block]
-  (var shadowed false)
-  (var owned false)
-  (each [_ s (ipairs block) &until owned]
+(fn owned-namespaces [block]
+  (local shadowed {})
+  (local owned {})
+  (each [_ s (ipairs block)]
     (local names (case s.tag
                    (where (or :local :global)) s.names
                    :assign s.targets
                    :funcstmt [s.target]
                    _ []))
     (each [_ n (ipairs names)]
-      (when (and (= n.tag :name) (= n.name :button) (not s.method))
+      (when (and (= n.tag :name) (. namespaces n.name) (not s.method))
         (let [kind (or s.scope s.tag)]
-          (if (= kind :local) (set shadowed true)
-              (or (= kind :global) (not shadowed)) (set owned true))))))
+          (if (= kind :local) (tset shadowed n.name true)
+              (or (= kind :global) (not (. shadowed n.name))) (tset owned
+                                                                    n.name true))))))
   owned)
 
 (fn transform [block tokens ctx]
@@ -302,26 +305,35 @@
         (when (not= name id) (put k.first (.. "\"" id "\""))))
       name))
 
-  (local button-namespace {})
-  (local game-button? (owns-button? block))
+  (local owned (owned-namespaces block))
 
-  (fn button-field [n mode]
+  (fn constant-field [ns n mode]
     (local k (and n.key (bare n.key)))
     (local name (or n.name (and k (= k.tag :string) (literal k))))
-    (local id (and name (. buttons name)))
+    (local id (and name (. ns.fields name)))
     (local tok (. tokens (if k k.first n.last)))
-    (if (not name) (ctx.fail tok "button requires a static button name")
-        (not id) (ctx.fail tok (.. "unknown named button: " name))
-        (= mode :target) (ctx.fail tok "cannot write a button constant")
+    (if (not name)
+        (ctx.fail tok
+                  (if (= ns.name :button)
+                      "button requires a static button name"
+                      "screen requires a static field name"))
+        (not id)
+        (ctx.fail tok (.. (if (= ns.name :button) "unknown named button: "
+                              "unknown screen field: ")
+                          name))
+        (= mode :target)
+        (ctx.fail tok (.. "cannot write a " ns.name " constant"))
         (or (= mode :prefix) (= mode :callee))
-        (ctx.fail tok "a button constant is a number, not a table or function")
+        (ctx.fail tok
+                  (.. "a " ns.name
+                      " constant is a number, not a table or function"))
         (do
           (local first (. tokens n.first))
           (local last (. tokens n.last))
           (when (= first.line last.end_line) (set first.end_col last.end_col))
           (replace n.first n.last (tostring id)))))
 
-  ;; Returns the qualified original name, when statically known, to its parent.
+  ;; Return a namespace descriptor or a statically known qualified name.
 
   (fn walk-expr [n scope ?mode]
     (case n.tag
@@ -336,15 +348,15 @@
                                     (global-id scope (ctx.rename n.name)))
                                (and (= (type binding) :string) binding)
                                (ctx.rename n.name)))
-              (if (and (= key :button) (= binding nil) (not game-button?)
-                       (not (. scope :_ENV)))
-                  (if (= ?mode :prefix) button-namespace
+              (if (and key (. namespaces key) (= binding nil)
+                       (not (. owned key)) (not (. scope :_ENV)))
+                  (if (= ?mode :prefix) (. namespaces key)
                       (ctx.fail (. tokens n.first)
-                                "button is a namespace, not a value"))
+                                (.. key " is a namespace, not a value")))
                   key))
       (where tag (or (= tag :field) (= tag :index)))
       (let [base (expr n.base scope :prefix)]
-        (if (= base button-namespace) (button-field n ?mode)
+        (if (= (type base) :table) (constant-field base n ?mode)
             (let [name (or n.name (index-key n.key scope))
                   key (and base name (.. base "." name))]
               (when key (check key n))

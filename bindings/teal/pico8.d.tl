@@ -93,6 +93,11 @@ local record Phase8Button
    x: integer
 end
 global button <const>: Phase8Button
+local record Phase8Screen
+   width: integer
+   height: integer
+end
+global screen <const>: Phase8Screen
 global btn = Overloads.button
 global btnp = Overloads.button
 global sfx: function(effect: number, channel?: number, offset?: number, length?: number): integer
