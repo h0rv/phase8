@@ -2223,7 +2223,7 @@ package.preload["src.picorewrite"] = package.preload["src.picorewrite"] or funct
 end
 local _local_261_ = require("src.importer")
 local convert = _local_261_.convert
-local usage = "usage: phase8 <entry.lua> [-o <out.lua>] [--path <dir>] [--shims] [--lowercase] [--no-bundle]\n       phase8 <cart.p8|source.pico.lua> [-o <out.lua>]\n       phase8 --to-lua <source.lua> [-o <out.lua>]\n       phase8 build\n       phase8 run [entry]"
+local usage = "usage: phase8 <entry.lua> [-o <out.lua>] [--path <dir>] [--shims] [--lowercase] [--no-bundle]\n       phase8 <cart.p8|source.pico.lua> [-o <out.lua>]\n       phase8 --to-lua <source.lua> [-o <out.lua>]\n       phase8 build\n       phase8 run [entry]\n       phase8 dev <entry>"
 local function die(msg)
   return error(("phase8:1:1: error: " .. msg), 0)
 end
@@ -2319,9 +2319,15 @@ local function main(args)
 end
 if ((1 == #arg) and ((arg[1] == "--help") or (arg[1] == "-h"))) then
   return print(usage)
-elseif ((arg[1] == "run") or (arg[1] == "build")) then
+elseif ((arg[1] == "run") or (arg[1] == "build") or (arg[1] == "dev")) then
   local command
-  if (#arg == 1) then
+  if (arg[1] == "dev") then
+    if (#arg == 2) then
+      command = ("exec phase8-dev '" .. string.gsub(arg[2], "'", "'\\''") .. "'")
+    else
+      command = nil
+    end
+  elseif (#arg == 1) then
     command = ("phase8-run --project " .. arg[1])
   elseif ((arg[1] == "run") and (#arg == 2)) then
     command = ("phase8-run '" .. string.gsub(arg[2], "'", "'\\''") .. "'")
@@ -2334,14 +2340,14 @@ elseif ((arg[1] == "run") or (arg[1] == "build")) then
   else
   end
   local ok, _, status = os.execute(command)
-  local function _277_(...)
+  local function _278_(...)
     if ok then
       return 0
     else
       return (status or 1)
     end
   end
-  return os.exit(_277_(...))
+  return os.exit(_278_(...))
 else
   local ok, err = pcall(main, arg)
   if not ok then

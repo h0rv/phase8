@@ -132,7 +132,7 @@ set -- {{vars.fnl_files}}
 fennel-ls --lint "$@"
 fennel --globals-only 'arg,assert,error,io,ipairs,load,math,os,pairs,pcall,print,rawset,require,setmetatable,string,table,tonumber,tostring,type' --compile src/*.fnl tests/run.fnl tests/unit/*.fnl tests/fixtures/*/*.fnl >/dev/null
 fennel --globals-only 'cls,circfill,math' --compile examples/fennel/*.fnl >/dev/null
-shellcheck tests/*.sh mise-tasks/cart bin/phase8-run
+shellcheck tests/*.sh mise-tasks/cart bin/phase8-run bin/phase8-dev
 '''
 
 [tasks.test]
@@ -164,7 +164,7 @@ depends = ["fmt-check", "lint", "test", "check-dist"]
 
 [tasks.e2e]
 description = "Compile, lint, package and execute the frontend fixtures"
-run = "bash tests/e2e.sh && bash tests/to-lua.sh && bash tests/project.sh && bash tests/typescript-project.sh"
+run = "bash tests/e2e.sh && bash tests/to-lua.sh && bash tests/project.sh && bash tests/typescript-project.sh && bash tests/dev.sh"
 
 [tasks.fake08]
 description = "Replay a generated game and an upstream cart in FAKE-08"

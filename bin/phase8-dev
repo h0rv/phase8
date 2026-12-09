@@ -1,0 +1,217 @@
+#!/usr/bin/env bash
+# Watch a project and play successful builds from a private directory.
+set -eu
+export LC_ALL=C
+unset CDPATH
+usage() { printf 'Usage: phase8 dev <entry>\n'; }
+die() { printf 'phase8 dev: %s\n' "$*" >&2; exit 1; }
+[[ ${1:-} != --help ]] || { usage; exit 0; }
+[[ $# == 1 && -n $1 ]] || { usage >&2; exit 2; }
+entry=$1
+[[ $entry == /* ]] || entry=$PWD/$entry
+[[ -f $entry ]] || die "entry not found: $entry"
+# Keep the original cwd for runner/tool paths supplied by the caller.
+bin=$(dirname -- "$0")
+runner=$bin/phase8-run
+if [[ -x $bin/phase8-dev-reload.lua ]]; then instrument=("$bin/phase8-dev-reload.lua")
+else instrument=(lua -E "$bin/../scripts/dev-reload.lua"); fi
+entry_dir=$(cd -P -- "${entry%/*}/" && printf '%s.' "$PWD"); entry_dir=${entry_dir%.}
+case $(uname -s) in
+  Darwin) stat_args=(-L -f '%i %z %.9Fm %N') ;;
+  Linux) stat_args=(-L -c '%i %s %y %n') ;;
+  *) die 'requires macOS, Linux, or WSL' ;;
+esac
+work=$(mktemp -d "${TMPDIR:-/tmp}/phase8-dev.XXXXXXXX")
+[[ $work == /* ]] || work=$PWD/$work
+stage=$work/build
+cart=$work/game.p8
+owner=$PPID
+player_pid='' build_pid='' quitting=0
+# Give our two jobs their own process groups. A configured player may be a
+# wrapper waiting for an emulator; stop both, never unrelated player instances.
+stop_job() {
+  local pid=$1 n=0
+  [[ -n $pid ]] || return 0
+  if kill -TERM -- "-$pid" 2>/dev/null; then
+    while kill -0 -- "-$pid" 2>/dev/null && (( n < 12 )); do sleep 0.1; n=$((n+1)); done
+    kill -KILL -- "-$pid" 2>/dev/null || :
+  fi
+  wait "$pid" 2>/dev/null || :
+}
+cleanup() {
+  trap '' HUP INT TERM
+  stop_job "$build_pid"
+  stop_job "$player_pid"
+  rm -rf -- "$work"
+}
+trap cleanup EXIT
+trap 'quitting=1' HUP INT TERM
+check_quit() {
+  if (( quitting )) || ! kill -0 "$owner" 2>/dev/null; then exit 0; fi
+}
+carts=$work/carts
+mkdir "$stage" "$carts" "$work/home"
+run_endpoint() {
+  local result=0
+  set -m
+  TMPDIR=$work "$runner" "$1" "$entry" "$stage" & build_pid=$!
+  set +m
+  # The Lua CLI may receive TERM alone while its compiler/processor is still
+  # running. Do not wait indefinitely for that command after the CLI exits.
+  while kill -0 "$build_pid" 2>/dev/null; do check_quit; sleep 0.1; done
+  wait "$build_pid" || result=$?
+  check_quit
+  build_pid=
+  return "$result"
+}
+nearest_root() {
+  local dir=$entry_dir
+  root=$entry_dir
+  while :; do
+    if [[ -e $dir/phase8.config.lua || -L $dir/phase8.config.lua ]]; then root=$dir; break; fi
+    [[ $dir != / ]] || break
+    dir=${dir%/*}; dir=${dir:-/}
+  done
+}
+release=; paths=()
+watch_paths() {
+  local path
+  nearest_root
+  release=; paths=()
+  if [[ -f $stage/watch ]]; then
+    { IFS= read -r -d '' root || die 'missing runner project root'
+      IFS= read -r -d '' release || die 'missing runner release output'
+      while IFS= read -r -d '' path; do paths+=("$path"); done
+    } < "$stage/watch"
+  fi
+}
+# Use batched native stat calls, not one interpreter per file. Include names,
+# inode, size and subsecond mtimes to catch rename saves and quick edits.
+snapshot() {
+  local dir ancestor
+  local omit=(-samefile "$work" -prune -o)
+  if [[ -n $release && -f $release ]]; then omit+=(-samefile "$release" -prune -o); fi
+  # Always sample the actual entry, even when it is called game.p8 or is a symlink.
+  if [[ -f $entry ]]; then stat "${stat_args[@]}" "$entry" || return 1; fi
+  # Detect an ancestor manifest being created, removed, or replaced.
+  ancestor=$entry_dir
+  while :; do
+    if [[ -f $ancestor/phase8.config.lua ]]; then stat "${stat_args[@]}" "$ancestor/phase8.config.lua" || return 1; break; fi
+    [[ $ancestor != / ]] || break
+    ancestor=${ancestor%/*}; ancestor=${ancestor:-/}
+  done
+  for dir in "$root" ${paths[@]+"${paths[@]}"}; do
+    [[ -e $dir ]] || continue
+    find -H "$dir" "${omit[@]}" \( -type d \( -name .git -o -name .hg -o -name .svn -o -name node_modules -o -name .cache -o -name .parcel-cache -o -name .pytest_cache -o -name __pycache__ -o -name .idea -o -name .vscode -o -name .direnv -o -name .venv \) \) -prune -o \
+      \( -name '*~' -o -name '.#*' -o -name '#*#' -o -name '.*.sw?' -o -name '*.swp' -o -name '.editor-save*' -o -name '*.tmp' -o -name '*.bak' -o -name '.DS_Store' -o -name '.phase8.*' -o -name '*.log' \) -prune -o \
+      -type f -exec stat "${stat_args[@]}" {} + || :
+    # Keep the readable part of a tree if another subtree denies access.
+    # Transient stat errors during a save settle before the debounced build.
+  done
+}
+active_player='' active_kind='' generation=0 newest='' awaiting='' deadline=0
+launch_player() {
+  stop_job "$player_pid"; player_pid=
+  check_quit
+  set -m
+  case $active_kind in
+    persistent) (cd -- "$carts" && exec "$active_player" -home "$work/home" -root_path "$carts" -desktop "$work/home" -run "$newest") & ;;
+    pico8) "$active_player" -run "$cart" & ;;
+    other) "$active_player" "$cart" & ;;
+  esac
+  player_pid=$!
+  set +m
+  check_quit
+}
+check_reload() {
+  local ack='' file
+  # Forget a completed job now, rather than retaining a stale PID until the
+  # next edit. Keep its group while any children of a wrapper still exist.
+  if [[ -n $player_pid ]] && ! kill -0 -- "-$player_pid" 2>/dev/null; then
+    wait "$player_pid" 2>/dev/null || :
+    player_pid=''; awaiting=''
+    printf 'phase8 dev: player exited; will relaunch on the next build\n' >&2
+  fi
+  [[ -n $awaiting ]] || return 0
+  if [[ -f $carts/p8ack.txt ]]; then IFS= read -r ack < "$carts/p8ack.txt" || :; fi
+  if [[ ${ack%$'\r'} == "$awaiting" ]]; then
+    awaiting=''
+    for file in "$carts"/dev????????.p8; do
+      if [[ $file != "$carts/$newest" ]]; then rm -f -- "$file"; fi
+    done
+  elif (( SECONDS >= deadline )); then
+    # A paused cart, runtime error, or nonstandard loop may never poll. Do
+    # not repeatedly relaunch an unresponsive player while nothing changes.
+    printf 'phase8 dev: reload not acknowledged; switching to player restart\n' >&2
+    awaiting=''; active_kind=pico8
+    launch_player
+  fi
+}
+publish() {
+  local player kind reuse=0
+  run_endpoint --dev-player || return 1
+  { IFS= read -r -d '' player && IFS= read -r -d '' kind; } < "$stage/player" || die 'invalid runner player metadata'
+  [[ -n $player && ( $kind == pico8 || $kind == other ) ]] || die 'unknown player type'
+  if [[ $kind == pico8 && ( $active_kind != pico8 || $player != "$active_player" ) ]]; then
+    generation=$((generation+1))
+    printf -v newest 'dev%08d.p8' "$generation"
+    if "${instrument[@]}" instrument "$stage/game.p8" "$carts/$newest"; then
+      kind=persistent
+      if [[ $active_kind == persistent && $player == "$active_player" ]] && kill -0 "$player_pid" 2>/dev/null; then reuse=1; fi
+    else printf 'phase8 dev: could not prepare live reload; using player restart\n' >&2; fi
+  fi
+  mv -f -- "$stage/game.p8" "$cart" || return 1
+  active_kind=$kind; active_player=$player; awaiting=''
+  if [[ $kind == persistent ]]; then awaiting=$newest; deadline=$((SECONDS+6)); fi
+  if (( ! reuse )); then launch_player; fi
+}
+rebuild() {
+  printf 'phase8 dev: building %s\n' "$entry" >&2
+  rm -f -- "$stage/watch" "$stage/game.p8" "$stage/player"
+  local built=0
+  if run_endpoint --dev-build && [[ -f $stage/game.p8 ]]; then built=1; fi
+  # If an external #include disappeared, the failed build may not list it.
+  # Keep the previous roots until its replacement can build successfully.
+  if (( ! built )) && [[ -f $work/last-watch && -f $stage/watch ]]; then
+    lua -E - "$stage/watch" "$work/last-watch" <<'LUA'
+local path, previous = arg[1], arg[2]
+local function read(p) local f=assert(io.open(p,'rb')); local s=f:read('a'); f:close(); return s end
+local seen = {}; for p in read(path):gmatch('([^%z]*)%z') do seen[p]=true end
+local f=assert(io.open(path,'ab')); local i=0
+for p in read(previous):gmatch('([^%z]*)%z') do
+  i=i+1; if i>2 and not seen[p] then assert(f:write(p,'\0')); seen[p]=true end
+end
+assert(f:close())
+LUA
+  fi
+  # When the topology changes, compare the old roots one last time before
+  # switching. Do not swallow an entry edit made during a long first build.
+  if [[ -f $stage/watch ]] && ! cmp -s "$stage/watch" "$work/last-watch"; then
+    if ! snapshot > "$work/next" || ! cmp -s "$work/next" "$work/seen"; then pending=1; fi
+    cp -- "$stage/watch" "$work/last-watch"
+    watch_paths
+    snapshot > "$work/seen" || :
+  fi
+  if (( built )) && publish; then :
+  else printf 'phase8 dev: build or launch failed; watching for changes\n' >&2; fi
+}
+pending=0
+watch_paths
+snapshot > "$work/seen" || :
+rebuild
+printf 'phase8 dev: watching %s (Ctrl-C to stop)\n' "$root" >&2
+while :; do
+  check_quit
+  sleep 0.25
+  check_quit
+  check_reload
+  # A file disappearing mid-scan is normal during an atomic save. Retry.
+  snapshot > "$work/next" 2>/dev/null || continue
+  if ! cmp -s "$work/next" "$work/seen"; then
+    mv -f -- "$work/next" "$work/seen"
+    pending=1
+  elif (( pending )); then
+    pending=0
+    rebuild
+  fi
+done

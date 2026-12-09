@@ -21,6 +21,10 @@ For every cart, shrinko8 must report no lint errors and fewer than 4,096 tokens.
 
 Run `mise exec -- bash tests/project.sh` to test the installed commands in a temporary game directory. The tests build from a subdirectory, compare project compiler settings with explicit compiler flags, and check that a failed build leaves the previous cartridge intact.
 
+## Development reload
+
+`mise exec -- bash tests/dev.sh` watches temporary projects with a test player. It checks rebuilds, dependencies, asset changes, failed builds, restart behavior and cleanup. With licensed PICO-8 installed, run `bash tests/dev-runtime.sh` to verify three cart generations in one headless player process using a private home and cart root. Set `PICO8` to the executable if it is not installed in `/Applications/PICO-8.app`.
+
 ## Runtime verification
 
 If you have a licensed copy of PICO-8, put `pico8` on PATH to test the packaged runtime cart directly. Otherwise the suite uses the pinned z8lua interpreter. The test driver supplies the cart API functions and calls `_init`. The cart must print exactly `4109` followed by a newline and request shutdown. A separate [operator fixture](fixtures/operators/main.lua) compares 440 results from z8lua with the same program in standard Lua. The inputs stay within the integer range that both runtimes represent exactly. This comparison does not imply that PICO-8 has Lua's 64-bit integer or floating point semantics.

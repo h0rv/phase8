@@ -65,6 +65,14 @@ phase8 run main.tl
 
 On macOS, phase8 finds `PICO-8.app` in `~/Applications` or `/Applications`. You can also put `pico8` or `FAKE08` on PATH, or set `PICO8` or `FAKE08` to the player executable. To use another player, set `PHASE8_PLAYER` to an executable that accepts one cartridge path. The runner opens a temporary cartridge. Close the player, edit the source and repeat the command to try the change. For a game written in standard Lua, you do not need a frontend compiler.
 
+## Reload on save
+
+```sh
+phase8 dev main.lua
+```
+
+Save in your editor to rebuild and restart the game in the same PICO-8 window. For native code, use `phase8 dev main.pico.lua` or `phase8 dev game.p8`. Build errors and token counts appear in the terminal. Dev mode uses shrinko8 (`uv tool install shrinko`). See [Reload on save](https://horv.co/phase8/tools.html#dev) for Neovim and player fallback behavior.
+
 ## Develop phase8
 
 The [native PICO-8 Lua cartridge](examples/pico8/ball.p8) runs without phase8. Each starter draws the same yellow ball and bounces it across the screen. Choose [Lua](examples/lua), [Teal (typed Lua)](examples/teal), [Fennel](examples/fennel), [MoonScript](examples/moonscript), [YueScript](examples/yuescript), [TypeScript](examples/typescript) or [Luau](examples/luau).

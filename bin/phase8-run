@@ -5,7 +5,7 @@ usage() { echo 'Usage: phase8-run <entry> | phase8-run --project build|run'; }
 die() { echo "phase8-run: $*" >&2; exit 1; }
 find_project() {
   while [[ ! -e phase8.config.lua && ! -L phase8.config.lua ]]; do
-    [[ $PWD != / ]] || die 'no phase8.config.lua in the current directory or its parents'
+    [[ $PWD != / ]] || return 1
     cd ..
   done
   [[ -f phase8.config.lua ]] || die 'phase8.config.lua is not a regular file'
@@ -296,6 +296,10 @@ if [[ ${1:-} == --help ]]; then usage; exit 0; fi
 if [[ ${1:-} == --project ]]; then
   [[ $# == 2 && ( $2 == build || $2 == run ) ]] || { usage >&2; exit 2; }
   mode=$2
+elif [[ ${1:-} == --dev-build || ${1:-} == --dev-player ]]; then
+  [[ $# == 3 && $3 == /* && -d $3 ]] || die 'expected entry and absolute dev staging directory'
+  mode=${1#--}; dev_dir=$3
+  case $2 in /*) dev_entry=$2 ;; *) dev_entry=$PWD/$2 ;; esac
 else
   [[ $# == 1 ]] || { usage >&2; exit 2; }
   entry=$1
@@ -308,12 +312,44 @@ trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
 generated=$work/generated.lua
 processed=$work/processed.lua
-if [[ $mode != explicit ]]; then find_project; read_project; fi
+if [[ $mode == dev-* ]]; then
+  cd -P -- "${dev_entry%/*}/"
+  dev_entry=$PWD/${dev_entry##*/}; entry_dir=$PWD
+  if find_project; then read_project; else cd -- "$entry_dir"; output=''; fi
+  entry=$dev_entry
+  if [[ $mode == dev-player ]]; then
+    select_player
+    kind=other; if [[ ${console[1]:-} == -run ]]; then kind=pico8; fi
+    # Resolve PATH here: the watcher may launch the player from another directory.
+    player=$(type -P -- "${console[0]}" && printf .)
+    player=${player%$'\n.'}; [[ $player == /* ]] || player=$PWD/$player
+    printf '%s\0' "$player" "$kind" > "$dev_dir/player"
+    exit 0
+  fi
+  printf '%s\0' "$PWD" "$output" > "$dev_dir/watch"
+  for ((i=0; i<${#compiler_flags[@]}; i++)); do
+    if [[ ${compiler_flags[i]} == --path ]]; then printf '%s\0' "${compiler_flags[i+1]}" >> "$dev_dir/watch"; fi
+  done
+elif [[ $mode != explicit ]]; then
+  find_project || die 'no phase8.config.lua in the current directory or its parents'
+  read_project
+fi
 [[ $entry == /* ]] || entry=$PWD/$entry
 [[ -f $entry ]] || die "entry not found: $entry"
 if [[ $mode == explicit ]]; then select_player; fi
 native=false
-compile_entry
+if [[ $mode == dev-build && ( $entry == *.p8 || $entry == *.pico.lua ) ]]; then
+  native=true
+  shrinko8 "$entry" "$generated"
+  shrinko8 --list-includes "$entry" > "$work/includes"
+  while IFS= read -r include; do
+    [[ -n $include ]] || continue
+    [[ $include == /* ]] || include=$PWD/$include
+    printf '%s\0' "$include" >> "$dev_dir/watch"
+  done < "$work/includes"
+else
+  compile_entry
+fi
 if [[ $stats == true ]]; then
   if [[ $native == true ]]; then report_lua 'source entry' "$entry"
   else
@@ -329,6 +365,30 @@ case $processor in
 esac
 [[ -f $processed ]] || die 'processor did not produce an output file'
 if [[ $stats == true ]]; then report_lua processed "$processed"; fi
+if [[ $mode == dev-build ]]; then
+  counts=$(shrinko8 --lint --no-lint-unused --no-lint-undefined --no-lint-duplicate --no-lint-fail --input-count --parsable-count --no-count-compress "$processed") || { printf '%s\n' "$counts" >&2; exit 1; }
+  tokens=$(printf '%s\n' "$counts" | awk -F: '$1=="count" && $2=="input" && $3=="tokens" {print $4}')
+  [[ $tokens =~ ^[0-9]+$ ]] || die 'could not count development cartridge tokens'
+  staged=$(mktemp "$dev_dir/.cart.XXXXXXXX")
+  if [[ $entry == *.p8 ]]; then
+    # Replace only the Lua section. Copy graphics, sound, map and metadata as written.
+    lua -E - "$entry" "$processed" > "$staged" <<'LUA'
+local function read(path)
+  local f = assert(io.open(path, 'rb')); local text = assert(f:read('a')); f:close(); return text
+end
+local cart, code = read(arg[1]), read(arg[2])
+local _, header = cart:find('\n__lua__[ \t]*\r?\n')
+assert(header, 'missing __lua__ in text cartridge')
+local nextSection = cart:find('\n__[%w_:%.%-]+__[ \t]*[\r\n]', header)
+assert(io.write(cart:sub(1,header), code, code:sub(-1) == '\n' and '' or '\n', nextSection and cart:sub(nextSection+1) or ''))
+LUA
+  else
+    { printf '%s\n' 'pico-8 cartridge // http://www.pico-8.com' 'version 42' '__lua__'; cat "$processed"; } > "$staged"
+  fi
+  mv -f "$staged" "$dev_dir/game.p8"; staged=
+  printf '%s tokens / 8192\n' "$tokens"
+  exit 0
+fi
 if [[ $mode == explicit ]]; then
   output=$work/game.p8
   staged=$output

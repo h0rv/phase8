@@ -1,7 +1,7 @@
 (local {: compile} (require :src.bundler))
 (local {: convert} (require :src.importer))
 (local usage
-       "usage: phase8 <entry.lua> [-o <out.lua>] [--path <dir>] [--shims] [--lowercase] [--no-bundle]\n       phase8 <cart.p8|source.pico.lua> [-o <out.lua>]\n       phase8 --to-lua <source.lua> [-o <out.lua>]\n       phase8 build\n       phase8 run [entry]")
+       "usage: phase8 <entry.lua> [-o <out.lua>] [--path <dir>] [--shims] [--lowercase] [--no-bundle]\n       phase8 <cart.p8|source.pico.lua> [-o <out.lua>]\n       phase8 --to-lua <source.lua> [-o <out.lua>]\n       phase8 build\n       phase8 run [entry]\n       phase8 dev <entry>")
 
 (fn die [msg] (error (.. "phase8:1:1: error: " msg) 0))
 (fn main [args]
@@ -52,8 +52,13 @@
 
 (if (and (= 1 (length arg)) (or (= (. arg 1) "--help") (= (. arg 1) "-h")))
     (print usage)
-    (or (= (. arg 1) :run) (= (. arg 1) :build))
-    (let [command (if (= (length arg) 1) (.. "phase8-run --project " (. arg 1))
+    (or (= (. arg 1) :run) (= (. arg 1) :build) (= (. arg 1) :dev))
+    (let [command (if (= (. arg 1) :dev)
+                      (when (= (length arg) 2)
+                        (.. "exec phase8-dev '"
+                            (string.gsub (. arg 2) "'" "'\\''") "'"))
+                      (= (length arg) 1)
+                      (.. "phase8-run --project " (. arg 1))
                       (and (= (. arg 1) :run) (= (length arg) 2))
                       (.. "phase8-run '" (string.gsub (. arg 2) "'" "'\\''")
                           "'"))]
