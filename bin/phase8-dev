@@ -162,13 +162,31 @@ start_player() {
   fi
   exec "$@"
 }
+prepare_pico_home() {
+  [[ ! -d $work/pico8 ]] || return 0
+  local prefs item
+  case $(uname -s) in
+    Darwin) prefs=$HOME/Library/Application\ Support/pico-8 ;;
+    *) prefs=$HOME/.lexaloffle/pico-8 ;;
+  esac
+  mkdir "$work/pico8" || return 1
+  # PICO-8 saves command-line overrides to config.txt when the window closes.
+  # Copy preferences, but keep cartridge saves in the user's normal directory.
+  for item in config.txt sdl_controllers.txt; do
+    if [[ -f $prefs/$item ]]; then cp "$prefs/$item" "$work/pico8/$item" || return 1; fi
+  done
+  for item in cdata cstore; do
+    mkdir -p "$prefs/$item" && ln -s "$prefs/$item" "$work/pico8/$item" || return 1
+  done
+}
 launch_player() {
+  if [[ $active_kind != other ]]; then prepare_pico_home || die 'cannot prepare private PICO-8 preferences'; fi
   stop_job "$player_pid"; player_pid=
   check_quit
   set -m
   case $active_kind in
-    persistent) (cd -- "$carts" && start_player "$active_player" -root_path "$carts" -run "$newest") & ;;
-    pico8) start_player "$active_player" -run "$cart" & ;;
+    persistent) (cd -- "$carts" && start_player "$active_player" -home "$work/pico8" -root_path "$carts" -run "$newest") & ;;
+    pico8) start_player "$active_player" -home "$work/pico8" -run "$cart" & ;;
     other) start_player "$active_player" "$cart" & ;;
   esac
   player_pid=$!

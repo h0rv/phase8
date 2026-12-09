@@ -19,12 +19,12 @@ stop() {
 }
 cleanup() {
   local status=$?
-  stop
   if (( status )); then
-    for f in "$work"/{watcher.log,launches,home/log.txt}; do
+    for f in "$work"/{watcher.log,launches} "$TMPDIR"/phase8-dev.*/pico8/log.txt; do
       if [[ -f $f ]]; then cat "$f" >&2; fi
     done
   fi
+  stop
   rm -rf "$work"
 }
 trap cleanup EXIT
@@ -33,31 +33,48 @@ trap 'exit 143' TERM HUP
 export HOME=$work/home TMPDIR=$work/tmp SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
 export PICO8=$work/player LAUNCHES=$work/launches
 unset PHASE8_PLAYER FAKE08
-mkdir "$HOME" "$TMPDIR" "$work/project" "$work/bin"
+case $(uname -s) in
+  Darwin) config_dir="$HOME/Library/Application Support/pico-8" ;;
+  Linux) config_dir=$HOME/.lexaloffle/pico-8 ;;
+  *) echo 'Skip: PICO-8 preference location unknown.'; exit 77 ;;
+esac
+custom_carts="$HOME/my pico carts"
+mkdir -p "$config_dir" "$custom_carts" "$TMPDIR" "$work/project" "$work/bin"
+printf '%s\n' '// canary: preserve these exact bytes' 'windowed 1' "root_path $custom_carts" > "$work/original-config"
+cp "$work/original-config" "$config_dir/config.txt"
 ln -s "$repo/dist/phase8.lua" "$work/bin/phase8"
 ln -s "$repo/scripts/shrinko8" "$work/bin/shrinko8"
 export PATH="$work/bin:$PATH"
-# exec preserves the PID in the launch log. Even the clean fallback gets
-# its own -root_path; the watcher does not supply one for ordinary -run.
+# Validate both invocations before starting the licensed binary. exec keeps its PID.
 cat > "$PICO8" <<'PLAYER'
 #!/usr/bin/env bash
 set -eu
-case "$1" in
-  -root_path) root=$2; shift 2 ;;
-  -run) root=${2%/*} ;;
+[[ $1 == -home && $2 == "$TMPDIR"/phase8-dev.*/pico8 ]]
+stage=${2%/pico8}
+[[ ${stage%/*} == "$TMPDIR" ]]
+root=$stage/carts
+case $3 in
+  -root_path)
+    [[ $# == 6 && $4 == "$root" && $5 == -run && $6 == dev????????.p8 ]]
+    cart=$6
+    # Inject one filesystem failure: the first startup cannot write its ack.
+    if [[ -f $HOME/block-first-ack && $cart == dev00000001.p8 ]]; then
+      mkdir "$root/p8ack.txt"
+      rm "$HOME/block-first-ack"
+    elif [[ -d $root/p8ack.txt ]]; then
+      rmdir "$root/p8ack.txt"
+    fi ;;
+  -run)
+    [[ $# == 4 && $4 == "$stage/game.p8" ]]
+    cart=game.p8
+    # The failed instrumented launch ran the same source. Discard its trace.
+    rm -f "$root/trace.txt" ;;
   *) exit 2 ;;
 esac
-[[ $root == "$TMPDIR"/phase8-dev.* && $1 == -run && $# == 2 ]]
-cd "$root"
-# Inject one filesystem failure: the first startup cannot write its ack.
-if [[ -f $HOME/block-first-ack && $2 == dev00000001.p8 ]]; then
-  mkdir p8ack.txt
-  rm "$HOME/block-first-ack"
-elif [[ -d p8ack.txt ]]; then
-  rmdir p8ack.txt
-fi
-printf '%s\t%s\t%s\n' "$$" "${2##*/}" "$root" >> "$LAUNCHES"
-exec "$REAL_PICO" -home "$HOME" -desktop "$HOME" -root_path "$root" "$@"
+# Never let the next launch pass a preference check on an earlier player's log.
+rm -f "$2/log.txt"
+printf '%s\t%s\t%s\n' "$$" "$cart" "$root" >> "$LAUNCHES"
+exec "$REAL_PICO" -desktop "$HOME" "$@"
 PLAYER
 chmod +x "$PICO8"
 cd "$work/project"
@@ -66,6 +83,7 @@ fail() { echo "FAIL: $*" >&2; exit 1; }
 await() {
   local end=$((SECONDS+24))
   until "$@"; do
+    config_unchanged
     kill -0 "$watcher" 2>/dev/null || fail 'watcher exited'
     (( SECONDS < end )) || fail "timed out: $*"
     sleep .1
@@ -75,10 +93,13 @@ start() {
   : > "$LAUNCHES"
   "$repo/bin/phase8-dev" >> "$work/watcher.log" 2>&1 & watcher=$!
 }
+config_unchanged() { cmp "$work/original-config" "$config_dir/config.txt" || fail 'user config changed'; }
 launch() {
   local number=$1 name=$2
   IFS=$'\t' read -r pid cart root < <(awk -F '\t' -v n="$number" 'NR==n {print}' "$LAUNCHES") || return 1
-  [[ $cart == "$name" ]] && kill -0 "$pid" 2>/dev/null
+  [[ $cart == "$name" ]] && kill -0 "$pid" 2>/dev/null || return 1
+  player_log=${root%/carts}/pico8/log.txt
+  [[ -f $player_log ]] && grep -Eq '[[:space:]][0-9]+[[:space:]]+windowed 1([[:space:]]|$)' "$player_log"
 }
 save() {
   printf 'printh("%s","trace.txt")\n%s\n' "$1" "${2:-function _draw() end}" > "$work/edit"
@@ -94,6 +115,7 @@ ack() {
 finish() {
   [[ $(wc -l < "$LAUNCHES") -eq $1 ]] || fail 'unexpected extra player launch'
   stop
+  config_unchanged
   while IFS=$'\t' read -r p _; do
     if kill -0 "$p" 2>/dev/null; then fail "test player $p survived watcher shutdown"; fi
   done < "$LAUNCHES"
@@ -115,6 +137,11 @@ await launch 2 dev00000002.p8
 ack dev00000002.p8 corrected
 save third;  ack dev00000003.p8 third
 save fourth; ack dev00000004.p8 fourth
+# TERM asks SDL to quit normally. Check that PICO-8 saved config before the
+# watcher deletes the private home. The second run tests watcher-driven shutdown.
+kill -TERM "$pid"
+await grep -q codo_config_save "$player_log"
+config_unchanged
 finish 2
 
 # Leave real builds, launches and timers intact, but block the startup ack.
@@ -130,4 +157,4 @@ await launch 3 dev00000002.p8
 ack dev00000002.p8 retry
 save fifth; ack dev00000003.p8 fifth
 finish 3
-printf 'Recovery passed; no release output, staging files or surviving players.\n'
+printf 'Recovery passed; user config unchanged, no release output, staging files or surviving players.\n'
