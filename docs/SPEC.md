@@ -72,7 +72,7 @@ To print editor declarations for the configured entry language, run this from th
 phase8 types
 ```
 
-A single sprite is a number. A tiled sheet is a list of numbers. The command reads names and shapes from the manifest without decoding PNGs or writing a cartridge. Save its output as described in the [language guides](https://horv.co/phase8/languages.html). Fennel's editor can recognize the `sprites` global but does not check its fields. The declarations do not belong in the runtime bundle.
+A single sprite is a number. A tiled sheet is a list of numbers. The command reads names and shapes from the manifest without decoding PNGs or writing a cartridge. See [Sprite names in your editor](https://horv.co/phase8/package.html#sprite-types) for setup. Fennel's editor can recognize the `sprites` global but does not check its fields. The declarations do not belong in the runtime bundle.
 
 PNG import needs Python 3.11 or later with Pillow, or uv. Code-only builds have no image tool dependency. See the [working Kenney example](../examples/kenney-assets) and its [CC0 art license](../examples/kenney-assets/License.txt).
 

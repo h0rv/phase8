@@ -87,10 +87,26 @@ local function figure(name,content) return '<figure><figcaption>' .. name .. '</
 local function fold(name, content)
   return '<details class="file-fold"><summary><code>' .. name .. '</code><span class="show-code">Show code</span><span class="hide-code">Hide code</span></summary>' .. content .. '</details>'
 end
-local function nav(current)
+local function nav(current, body)
+  local function link(id, title)
+    return ('<a href="%s.html"%s>%s</a>'):format(id, id==current and ' aria-current="page"' or '', title)
+  end
   local links = {}
   for _,topic in ipairs(topics) do
-    links[#links+1] = ('<li><a href="%s.html"%s>%s</a></li>'):format(topic[1], topic[1]==current and ' aria-current="page"' or '',topic[2])
+    local id, title = topic[1], topic[2]
+    local children = {}
+    if id == 'languages' then
+      for _,lang in ipairs(choices) do
+        children[#children+1] = '<li>' .. link('guide-' .. lang[1],lang[2]) .. '</li>'
+      end
+    end
+    if id == current and id ~= 'ball' then
+      for anchor, heading in body:gmatch('<h[23] id="([%w%-]+)">([^<]+)</h[23]>') do
+        children[#children+1] = ('<li><a href="#%s">%s</a></li>'):format(anchor,heading)
+      end
+    end
+    local subtree = #children > 0 and '<ul>' .. table.concat(children) .. '</ul>' or ''
+    links[#links+1] = '<li>' .. link(id,title) .. subtree .. '</li>'
   end
   return '<nav aria-label="Documentation"><ul>' .. table.concat(links) .. '</ul></nav>'
 end
@@ -118,7 +134,7 @@ end
 local function page(id,title,body)
   local desc = attribute(assert(descriptions[id],id))
   local url = base .. id .. '.html'
-  local navigation = nav(id)
+  local navigation = nav(id,body)
   write(id .. '.html', table.concat({'<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">',
     '<title>',title,' · phase8</title><meta name="description" content="',desc,'"><link rel="canonical" href="',url,'">',
     '<meta property="og:type" content="website"><meta property="og:title" content="',attribute(title),' · phase8"><meta property="og:description" content="',desc,'"><meta property="og:url" content="',url,'"><meta property="og:image" content="',base,'phase8-lockup.png"><meta property="og:image:alt" content="phase8">',

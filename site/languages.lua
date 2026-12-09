@@ -24,7 +24,7 @@ return function(page, read, code, source, shell, json, escape, out, choices, fig
   local links = {}
   for _,g in ipairs(choices) do links[#links+1] = '<li><a href="guide-' .. g[1] .. '.html">' .. g[2] .. '</a></li>' end
   local list = code(escape(table.concat(globals,', ')))
-  page('languages','Language setup',intro .. '<ul>' .. table.concat(links) .. '</ul><h2 id="functions">Cartridge functions</h2>' .. list .. '<p><a href="https://www.lexaloffle.com/dl/docs/pico-8_manual.html">PICO-8 manual</a></p>')
+  page('languages','Language setup',intro .. '<ul>' .. table.concat(links) .. '</ul><p><a href="package.html#sprite-types">Use sprite names in your editor</a></p><h2 id="functions">Cartridge functions</h2>' .. list .. '<p><a href="https://www.lexaloffle.com/dl/docs/pico-8_manual.html">PICO-8 manual</a></p>')
   local setup, notes = {}, {}
   setup.pico8 = [[<p>Open the <a href="https://www.lexaloffle.com/pico-8.php">PICO-8</a> code editor, paste the <a href="ball.html#pico8">native example</a> and press Ctrl+R. You can also open the <a href="https://raw.githubusercontent.com/h0rv/phase8/main/examples/pico8/ball.p8">complete text cartridge</a> in a player. This cartridge runs without phase8.</p>]]
   setup.lua = '<p>Write local callback functions in <code>main.lua</code>. You do not need a separate language compiler.</p>'
@@ -53,24 +53,6 @@ return function(page, read, code, source, shell, json, escape, out, choices, fig
     .. config('luau','darklua.json')
   notes.luau = [[<h2>Optional type check</h2><p>Install <a href="https://github.com/JohnnyMorganz/luau-lsp/releases">luau-lsp</a> and save the definitions beside your source. Use the standard platform, not the Roblox platform. The runner does not perform this check.</p>]]
     .. header('luau','pico8.d.luau') .. shell('luau-lsp analyze --platform=standard --definitions=@pico8=pico8.d.luau main.luau')
-  local lua_types = 'mkdir -p types\nphase8 types > types/sprites.lua'
-  local compiled_lua = '<p>If your tools read declarations for the compiled Lua, use:</p>' .. shell(lua_types)
-    .. '<p>These declarations do not provide completion in the source language.</p>'
-  local sprite_types = {
-    lua = '<p>Save the sprite declarations in the Lua Language Server library configured above:</p>' .. shell(lua_types),
-    teal = '<p>Keep the original console declarations and combine them with the sprite declarations:</p>'
-      .. shell('{ cat pico8.d.tl; phase8 types; } > game.d.tl')
-      .. '<p>In <code>tlconfig.lua</code>, set <code>global_env_def = "game"</code>.</p>',
-    typescript = shell('phase8 types > sprites.d.ts')
-      .. '<p>Add <code>sprites.d.ts</code> to the <code>files</code> list in <code>tsconfig.json</code>, alongside <code>pico8.d.ts</code> and <code>main.ts</code>.</p>',
-    luau = shell('phase8 types > sprites.d.luau')
-      .. '<p>In your editor, select the standard platform and list both definition files under <code>luau-lsp.types.definitionFiles</code>. To check the same files from the terminal:</p>'
-      .. shell('luau-lsp analyze --platform=standard --definitions=@pico8=pico8.d.luau --definitions=@sprites=sprites.d.luau main.luau'),
-    fennel = shell('phase8 types')
-      .. '<p>Merge <code>sprites</code> from the output into the existing <code>:extra-globals</code> string in <code>flsproject.fnl</code>. This lets fennel-ls recognize the global but does not provide field completion.</p>',
-    moonscript = compiled_lua,
-    yuescript = compiled_lua,
-  }
   for _,g in ipairs(choices) do
     local id,name = g[1],g[2]
     local body = setup[id]
@@ -84,9 +66,6 @@ return function(page, read, code, source, shell, json, escape, out, choices, fig
         .. '<p>Write <code>game.p8</code> without opening a player:</p>' .. shell('phase8 build')
         .. '<p>To rebuild and play each time you save, run:</p>' .. shell('phase8 dev')
         .. (notes[id] or '')
-        .. '<h2>Sprite names in your editor</h2><p>If you <a href="package.html#sprites">import PNGs</a>, generate definitions from your manifest:</p>'
-        .. sprite_types[id]
-        .. '<p>Generate them again when you add or rename sprites or change their tile shape. Do not require them in the game.</p>'
       if id ~= 'lua' and id ~= 'typescript' then
         body = body .. '<p>The runner compiles only the entry file; compile other ' .. name .. ' imports to <a href="modules.html">Lua modules</a> first.</p>'
       end

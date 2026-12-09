@@ -31,14 +31,20 @@ end]],'game.lua')) .. [[
 <p>The last two arguments to <code>spr()</code> are width and height in cells, so <code>2, 2</code> draws a 16 by 16 sprite. Omit them for an 8 by 8 sprite. In Lua, <code>sprites.tiles[1]</code> is the open chest and <code>sprites.tiles[2]</code> is the closed chest. Those are positions in a Lua list, not sprite sheet numbers.</p>
 <p>Run this from the game directory. Save either PNG to see the change:</p>]] .. shell('phase8 dev') .. [[
 <p>The <a href="https://github.com/h0rv/phase8/tree/main/examples/kenney-assets">playable treasure hunt</a> uses the same files and adds movement and pickups.</p>
-<h3>Play sounds and music</h3>
+<h3 id="audio">Play sounds and music</h3>
 <p>Open <code>audio.p8</code> in PICO-8 to edit the sounds. The treasure hunt plays sound effect 0 when you collect a chest:</p>]] .. source('sfx(0)') .. [[
 <p>When you collect the last chest, it plays music pattern 0 instead:</p>]] .. source('music(0)') .. [[
 <p>Make these calls when the event happens, not on every draw. Save edits to <code>audio.p8</code>, not the generated <code>game.p8</code>.</p>
 <p>For existing artwork, see the <a href="https://github.com/h0rv/phase8/blob/main/docs/SPEC.md#png-sprites">rules for packing tiles and replacing occupied sprites</a>.</p>
 <h3 id="sprite-types">Sprite names in your editor</h3>
-<p>Generate declarations from the asset names in your manifest. For the Lua example:</p>]] .. shell('mkdir -p types\nphase8 types > types/sprites.lua') .. [[
-<p>Do not import this file in game code. Generate it again when you rename an asset or change between a single sprite and a sheet. For other languages, follow the <a href="languages.html">editor setup for your entry file</a>.</p>
+<p>You can use <code>sprites.hero</code> in your game as soon as you name the PNG <code>hero</code> in your project file. Editor setup is optional. Choose your language below if you want your editor to recognize the name.</p>
+<div class="editor-setups"><details><summary>Fennel</summary><p>If fennel-ls reports “unknown global sprites”, add the word <code>sprites</code> to the space-separated names in <code>:extra-globals</code> in <code>flsproject.fnl</code>. Keep the names already there. Do this once. Fennel-ls recognizes <code>sprites</code> but does not suggest names like <code>hero</code>.</p></details>
+<details><summary>Lua</summary><p>From your game directory, save the sprite names where LuaLS can read them:</p>]] .. shell('mkdir -p types\nphase8 types > types/sprites.lua') .. [[</details>
+<details><summary>TypeScript</summary>]] .. shell('phase8 types > sprites.d.ts') .. [[<p>Add <code>sprites.d.ts</code> to <code>files</code> in <code>tsconfig.json</code>.</p></details>
+<details><summary>Teal</summary><p>Teal reads one file for global names. Combine the PICO-8 and sprite declarations:</p>]] .. shell('{ cat pico8.d.tl; phase8 types; } > game.d.tl') .. [[<p>Set <code>global_env_def</code> to <code>"game"</code> in <code>tlconfig.lua</code>.</p></details>
+<details><summary>Luau</summary>]] .. shell('phase8 types > sprites.d.luau') .. [[<p>Add <code>sprites.d.luau</code> alongside <code>pico8.d.luau</code> in your editor's <code>luau-lsp.types.definitionFiles</code> setting.</p></details>
+<details><summary>MoonScript and YueScript</summary><p>You can use sprite names in game code, but Phase8 does not provide sprite completion in these source languages.</p></details></div>
+<p>If you generated an editor file, rerun its command when you change the names in your asset list or switch between a single image and a tiled sheet. Editing pixels needs no editor update.</p>
 <h2 id="config-reference">Full project configuration</h2>
 <p>Only <code>entry</code> is required. Paths are relative to this file.</p><div class="config-sample">]] .. figure('phase8.config.lua',source(raw('site/snippets/phase8.full.config.lua'),'phase8.config.lua')) .. [[</div>
 <h3>Complete manifest fields in your editor</h3>

@@ -91,6 +91,13 @@ for (const [file, { root }] of docs) {
       assert(!/^(phase8|npm|uv|luarocks|luau-lsp|fennel-ls)\s/.test(text(inline)), `${file}: put ${text(inline)} in a copyable command block`);
     }
   }
+  for (const menu of tags(root, 'nav').filter(n => n.attrs['aria-label'] === 'Documentation')) {
+    const subtree = single(tags(menu, 'ul').filter(ul => tags(ul, 'a').some(a => a.attrs.href === 'guide-fennel.html') && !tags(ul, 'ul').length), `${file}: language subtree`);
+    assert.equal(tags(subtree, 'a').filter(a => a.attrs.href.startsWith('guide-')).length, 8);
+    const current = single(tags(menu, 'a').filter(a => a.attrs['aria-current'] === 'page'), `${file}: current page`);
+    assert.equal(current.attrs.href, file);
+    if (file === 'package.html') assert(tags(menu, 'a').some(a => a.attrs.href === '#audio'));
+  }
   let redirect = false;
   for (const { attrs, name } of elements(root)) {
     for (const key of ['href', 'src', 'poster']) if (key in attrs) checkLink(file, attrs[key]);

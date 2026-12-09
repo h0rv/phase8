@@ -22,6 +22,7 @@ aside { align-self: start; position: sticky; top: 1rem; max-height: calc(100vh -
 nav p { color: var(--muted, #bbb7c5); font-weight: 600; font-size: .88rem; margin: 1.6rem 0 .35rem; }
 nav ul { list-style: none; margin: 0; padding: 0; }
 nav li { margin: .12rem 0; }
+nav ul ul { margin: .15rem 0 .5rem .3rem; padding-left: .75rem; border-left: 1px solid #494651; font-size: .92em; }
 nav a { display: inline-block; color: #c5c1ce; text-decoration: none; }
 nav a:hover { text-decoration: underline; }
 nav [aria-current="page"] { color: #f5cf89; font-weight: 650; }
@@ -74,3 +75,5 @@ thead { background: #222230; }
 tbody th { font-weight: 400; }
 details { margin-top: 2rem; }
 summary { cursor: pointer; }
+.editor-setups details { margin: .3rem 0; }
+.editor-setups summary { padding: .2rem 0; }
