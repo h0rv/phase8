@@ -26,7 +26,7 @@ Write `game.p8`:
 phase8 build
 ```
 
-Build and play with [PICO-8 or FAKE-08](https://horv.co/phase8/tools.html#player):
+Build and play with [PICO-8 or FAKE-08](https://horv.co/phase8/package.html#player):
 
 ```sh
 phase8 run
@@ -44,7 +44,7 @@ Start a development session:
 phase8 dev
 ```
 
-Define callbacks such as `_draw` at the top level of the entry file. See the [project guide](https://horv.co/phase8/package.html#project) for build settings and the [reload guide](https://horv.co/phase8/tools.html#dev) for working without a project file.
+Define callbacks such as `_draw` at the top level of the entry file. See the [project guide](https://horv.co/phase8/package.html#project) for build settings and the [reload guide](https://horv.co/phase8/package.html#dev) for working without a project file.
 
 ## Sprites and sound
 
@@ -54,7 +54,7 @@ The [Tiny Dungeon example](examples/kenney-assets) imports Kenney's CC0 PNGs and
 spr(sprites.hero, 8, 8, 2, 2)
 ```
 
-The [sprites and sound guide](https://horv.co/phase8/assets.html) includes the files and [optional editor setup](https://horv.co/phase8/assets.html#sprite-types).
+The [sprites and sound guide](https://horv.co/phase8/package.html#assets) includes the files and [optional editor setup](https://horv.co/phase8/package.html#sprite-types).
 
 ## Convert Lua or an existing cartridge
 

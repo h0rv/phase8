@@ -9,8 +9,8 @@ return function(page, source, shell, figure, raw)
   spr(sprites.tiles[2], 32, 8, 2, 2)
 end]],'game.lua')) .. [[
 <p>The last two arguments to <code>spr()</code> give the width and height in 8 pixel cells. Use <code>2, 2</code> for a 16 by 16 sprite. Omit them for an 8 by 8 sprite.</p>
-<p>With a <a href="tools.html#player">player installed</a>, run this from the game directory:</p>]] .. shell('phase8 run') .. [[
-<p>To rebuild when a PNG changes, use <a href="tools.html#dev">reload on save</a>. To import art into an existing sprite sheet, see the <a href="https://github.com/h0rv/phase8/blob/main/docs/SPEC.md#png-sprites">rules for packing tiles and replacing occupied sprites</a>.</p>
+<p>Run the game from the directory containing these files:</p>]] .. shell('phase8 run') .. [[
+<p>To rebuild when a PNG changes, use <a href="#dev">reload on save</a>. To import art into an existing sprite sheet, see the <a href="https://github.com/h0rv/phase8/blob/main/docs/SPEC.md#png-sprites">rules for packing tiles and replacing occupied sprites</a>.</p>
 <h2 id="audio">Play sounds and music</h2>
 <p>The <code>cartridge</code> setting keeps the sounds and music from <code>audio.p8</code>. Edit that file in PICO-8, not the generated <code>game.p8</code>.</p>
 <p>The <a href="https://github.com/h0rv/phase8/tree/main/examples/kenney-assets">playable treasure hunt</a> plays sound effect 0 when you collect a chest:</p>]] .. source('sfx(0)') .. [[

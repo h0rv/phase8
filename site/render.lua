@@ -11,28 +11,20 @@ local choices = {
   {'typescript','TypeScript','main.ts','https://www.typescriptlang.org/'},
   {'luau','Luau','main.luau','https://luau.org/'},
 }
-local language_pages = {}
-for _,g in ipairs(choices) do language_pages[#language_pages+1] = {'guide-' .. g[1],g[2]} end
 local topics = {
   {'index','Get started'},
-  {'languages','Language setup',language_pages},
-  {'package','Build a project',{
-    {'tools','Run and reload'}, {'modules','Import modules'}, {'assets','Sprites and sound'},
-  }},
+  {'languages','Language setup'},
+  {'package','Build a project'},
   {'ball','Bouncing ball'},
   {'compatibility','Runtime limits'},
 }
 local descriptions = {
-  assets='Import PNG sprites, play cartridge audio and use sprite names in your editor.',
   index='phase8 is a Lua toolchain for PICO-8.',
-  tools='Build and play a temporary cartridge with PICO-8, FAKE-08 or a custom player.',
   languages='Compiler commands, project settings and console API declarations for PICO-8 games.',
-  modules='Bundle Lua modules with literal require calls and configure their search paths.',
   package='Build a PICO-8 cartridge with phase8.config.lua. Configure shrinko8 or your own processor and look up every project setting.',
   compatibility='Number formats, array indexes, library calls and cartridge size limits on PICO-8.',
   ball='Compare a bouncing ball in eight languages, with compiled Lua and token counts.',
 }
-for _,g in ipairs(choices) do descriptions['guide-' .. g[1]] = 'Write and run the PICO-8 bouncing ball example in ' .. g[2] .. '.' end
 local function escape(s)
   return (s:gsub('&','&amp;'):gsub('<','&lt;'):gsub('>','&gt;'))
 end
@@ -100,12 +92,19 @@ local function fold(name, content)
 end
 -- The page tree and heading outline share the same {target, label, children} shape.
 local function outline(body)
-  local sections, used, parent = {}, {}, nil
+  local sections, used, parents = {}, {}, {}
+  local group = ''
   for id in body:gmatch(' id="([^"]+)"') do used[id] = true end
-  body = body:gsub('<h([23])([^>]*)>([^<]+)</h%1>', function(level,attrs,title)
-    local id = attrs:match(' id="([^"]+)"')
+  body = body:gsub('(<section[^>]* id="([%w%-]+)">%s*)<h2>', '%1<h2 data-section="%2">')
+  body = body:gsub('<h([234])([^>]*)>(.-)</h%1>', function(level,attrs,html)
+    level = tonumber(level)
+    local title = html:gsub('<[^>]*>', '')
+    local section = attrs:match(' data%-section="([^"]+)"')
+    if level == 2 then group = section and section .. '-' or '' end
+    local id = section or attrs:match(' id="([^"]+)"')
+    if section then attrs = '' end
     if not id then
-      local stem = title:lower():gsub('[^a-z0-9]+','-'):gsub('%-$','')
+      local stem = group .. title:lower():gsub('[^a-z0-9]+','-'):gsub('%-$','')
       id = stem
       local n = 1
       while used[id] do n = n+1; id = stem .. '-' .. n end
@@ -113,10 +112,10 @@ local function outline(body)
       attrs = attrs .. ' id="' .. id .. '"'
     end
     local node = {'#' .. id,title,{}}
-    local items = level == '3' and parent or sections
+    local items = parents[level-1] or sections
     items[#items+1] = node
-    if level == '2' then parent = node[3] end
-    return '<h' .. level .. attrs .. '>' .. title .. '</h' .. level .. '>'
+    parents[level] = node[3]
+    return '<h' .. level .. attrs .. '>' .. html .. '</h' .. level .. '>'
   end)
   return body, sections
 end
@@ -137,14 +136,7 @@ local function nav(current, sections)
 end
 local function sequence(id)
   local links = {}
-  local order = {}
-  for _,topic in ipairs(topics) do
-    order[#order+1] = topic
-    -- Language guides are alternatives, not eight consecutive setup steps.
-    for _,child in ipairs(topic[3] or {}) do
-      if topic[1] ~= 'languages' or id == child[1] then order[#order+1] = child end
-    end
-  end
+  local order = topics
   for i,topic in ipairs(order) do
     if topic[1]==id then
       for offset=-1,1,2 do
@@ -158,11 +150,15 @@ local function sequence(id)
   end
   return #links>0 and '<nav class="sequence" aria-label="Guide pages">' .. table.concat(links) .. '</nav>' or ''
 end
+local page_ids = {}
 local function page(id,title,body)
   local desc = attribute(assert(descriptions[id],id))
   local url = base .. id .. '.html'
   local sections
   body, sections = outline(body)
+  local ids = {}
+  for anchor in body:gmatch(' id="([%w%-]+)"') do ids[#ids+1] = anchor end
+  page_ids[id] = ids
   local navigation = nav(id,sections)
   write(id .. '.html', table.concat({'<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">',
     '<title>',title,' · phase8</title><meta name="description" content="',desc,'"><link rel="canonical" href="',url,'">',
@@ -173,8 +169,34 @@ local function page(id,title,body)
     '<div class="layout"><aside>',navigation,'</aside><details class="mobile-nav"><summary>Documentation menu</summary>',navigation,'</details>',
     '<main id="content"><h1>',title,'</h1>',body,sequence(id),'</main></div></body></html>\n'}))
 end
-require('site.guides')(page,source,shell,figure,raw,previews)
+local redirects = {}
+local function old_page(old, target, default, prefix)
+  redirects[#redirects+1] = {old,target,default,prefix}
+end
+local parts = {}
+require('site.guides')(function(id,title,body) parts[id] = {title,body} end,source,shell,figure,raw,previews)
+local project = {parts.package[2]}
+for _,id in ipairs({'tools','modules','assets','reference'}) do
+  local part = assert(parts[id],id)
+  local content = part[2]:gsub('(<[/]?)h([23])',function(tag,n) return tag .. 'h' .. (tonumber(n)+1) end)
+  project[#project+1] = '<section id="' .. id .. '"><h2>' .. part[1] .. '</h2>' .. content .. '</section>'
+  if id ~= 'reference' then old_page(id,'package',id,id .. '-') end
+end
+page('index',table.unpack(parts.index))
+page('package',parts.package[1],table.concat(project))
+page('compatibility',table.unpack(parts.compatibility))
 require('site.languages')(page,read,code,source,shell,json,escape,out,choices,figure,fold)
+for _,g in ipairs(choices) do
+  local id = 'guide-' .. g[1]
+  old_page(id,'languages',id,id .. '-')
+end
+for _,route in ipairs(redirects) do
+  local old,dest,anchor,prefix = table.unpack(route)
+  local fallback = dest .. '.html#' .. anchor
+  -- Existing bookmarks may name an explicit anchor or a formerly unprefixed heading.
+  local script = ('const ids=%q.split(" "), h=location.hash.slice(1), sub=%q+h; location.replace(%q+(h && ids.includes(sub) ? sub : ids.includes(h) ? h : %q));'):format(table.concat(page_ids[dest],' '),prefix,dest .. '.html#',anchor)
+  write(old .. '.html','<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Guide moved</title><link rel="canonical" href="' .. base .. fallback .. '"><script>' .. script .. '</script><meta http-equiv="refresh" content="0;url=' .. fallback .. '"></head><body><a href="' .. fallback .. '">Go to the guide</a></body></html>\n')
+end
 local tabs, panels = {}, {}
 for _,g in ipairs(choices) do
   local id,name,file,website = table.unpack(g)
@@ -191,10 +213,10 @@ for _,g in ipairs(choices) do
   if id=='pico8' then
     content = source(assert(text:match('\n__lua__\n(.+)$'))) .. '<p>Native cartridge: ' .. count .. '. Press Ctrl+R in the PICO-8 editor to run.</p>'
   else
-    content = figure(file,source(text,file)) .. shell('phase8 run ' .. file) .. '<p><a href="guide-' .. id .. '.html">' .. name .. ' setup and console API</a></p>'
+    content = figure(file,source(text,file)) .. shell('phase8 run ' .. file) .. '<p><a href="languages.html#guide-' .. id .. '">' .. name .. ' setup and console API</a></p>'
 
     content = content .. fold('game.pico.lua (' .. count .. ')',source(raw(previews .. '/' .. id .. '.lua')))
   end
   panels[#panels+1] = '<section class="language" id="' .. id .. '"><h2><a href="' .. website .. '">' .. name .. '</a></h2>' .. content .. '</section>'
 end
-page('ball','Bouncing ball', [[<p>The ball moves two pixels per update and reverses direction 56 pixels from the center. phase8 translates <code>math.abs</code>, which measures that distance, to <code>abs</code>.</p><p>With your <a href="tools.html#player">player</a> and <a href="languages.html">language tools</a> installed, run the command under the source. Each section shows the token count before and after shrinko8 safe minification. Expand <code>game.pico.lua</code> to see the unminified compiler output.</p><nav class="choices" aria-label="Choose a language">]] .. table.concat(tabs,' ') .. '</nav><div class="languages">' .. table.concat(panels) .. '</div>')
+page('ball','Bouncing ball', [[<p>The ball moves two pixels per update and reverses direction 56 pixels from the center. phase8 translates <code>math.abs</code>, which measures that distance, to <code>abs</code>.</p><p>With your <a href="package.html#player">player</a> and <a href="languages.html">language tools</a> installed, run the command under the source. Each section shows the token count before and after shrinko8 safe minification. Expand <code>game.pico.lua</code> to see the unminified compiler output.</p><nav class="choices" aria-label="Choose a language">]] .. table.concat(tabs,' ') .. '</nav><div class="languages">' .. table.concat(panels) .. '</div>')

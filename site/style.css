@@ -24,17 +24,11 @@ nav ul { list-style: none; margin: 0; padding: 0; }
 nav li { margin: .12rem 0; }
 .doc-tree > ul > li { margin-block: .55rem; }
 .doc-tree > ul > li > a { font-weight: 650; }
-.doc-tree ul ul { margin: .2rem 0 .45rem .375rem; padding-inline-start: 1.25rem; border-inline-start: 1px solid #64606e; font-size: .92rem; }
-.doc-tree ul ul > li { position: relative; }
-.doc-tree ul ul > li::before { content: ''; position: absolute; inset-inline-start: -1.25rem; top: .8em; width: .85rem; border-block-start: 1px solid #64606e; }
+.doc-tree ul ul { margin: .2rem 0 .45rem; padding-inline-start: 1.6rem; font-size: .92rem; }
 nav a { display: inline-block; color: #c5c1ce; text-decoration: none; }
 nav a:hover { text-decoration: underline; }
 nav [aria-current="page"] { color: #f5cf89; font-weight: 650; }
 .mobile-nav { display: none; }
-@supports selector(:has(:target)) {
-  .languages > .language { display: none; }
-  .language:target, .languages:not(:has(:target)) > #lua { display: block; }
-}
 .choices { display: flex; flex-wrap: wrap; gap: .4rem 1rem; padding-top: .7rem; }
 .choices [aria-current] { color: #f5cf89; text-decoration: underline; }
 .language { display: flow-root; scroll-margin-top: 5rem; }

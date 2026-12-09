@@ -2,7 +2,7 @@
 
 ## One-time setup
 
-Install [phase8](https://horv.co/phase8/), Node.js and npm. To play the cartridge, also install a [player](https://horv.co/phase8/tools.html#player). From this directory, install the locked compiler:
+Install [phase8](https://horv.co/phase8/), Node.js and npm. To play the cartridge, also install a [player](https://horv.co/phase8/package.html#player). From this directory, install the locked compiler:
 
 ```sh
 npm ci
@@ -30,4 +30,4 @@ phase8 build
 
 phase8 finds the installed compiler at `node_modules/.bin/tstl`. Neither command needs npm or network access after setup.
 
-Define the callbacks you use as ordinary functions in `main.ts`: `_init`, `_update` (or `_update60` for 60 Hz), and `_draw`. With `noImplicitGlobalVariables` enabled in `tsconfig.json`, TypeScriptToLua emits local Lua functions and local game state. phase8 exposes only the named entry callbacks to the console. You do not need an `export` statement. The [TypeScript setup guide](https://horv.co/phase8/guide-typescript.html) explains the console declarations and compiler settings. The example does not require a JavaScript runtime library.
+Define the callbacks you use as ordinary functions in `main.ts`: `_init`, `_update` (or `_update60` for 60 Hz), and `_draw`. With `noImplicitGlobalVariables` enabled in `tsconfig.json`, TypeScriptToLua emits local Lua functions and local game state. phase8 exposes only the named entry callbacks to the console. You do not need an `export` statement. The [TypeScript setup guide](https://horv.co/phase8/languages.html#guide-typescript) explains the console declarations and compiler settings. The example does not require a JavaScript runtime library.
