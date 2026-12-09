@@ -11,11 +11,11 @@
 -- explicit stop(), and callbacks installed later are not intercepted. Traces
 -- use PICO-8's generated chunk lines, not original project source lines.
 -- Relative includes, cart loads and file operations see the private cart root.
-local command, source, dest, option = table.unpack(arg)
+local command, source, dest = table.unpack(arg)
 local name = dest and dest:match('([^/]+)$')
-assert(command == 'instrument' and source and name and not arg[5] and
-  (option == nil or option == '--echo-print') and name:match('^dev%d%d%d%d%d%d%d%d%.p8$'),
-  'usage: dev-reload.lua instrument CLEAN PRIVATE/dev00000001.p8 [--echo-print]')
+assert(command == 'instrument' and source and name and not arg[4] and
+  name:match('^dev%d%d%d%d%d%d%d%d%.p8$'),
+  'usage: dev-reload.lua instrument CLEAN PRIVATE/dev00000001.p8')
 local input = assert(io.open(source, 'rb'))
 local cart = assert(input:read('*a'))
 assert(input:close())
@@ -70,14 +70,11 @@ do
  flip=function(...) POLL() return original(...) end
 end
 printh(%q,"p8ack.txt",true)
-]=]):format(name, name):gsub('POLL', id .. '_poll'):gsub('WRAP', id .. '_wrap')
-if option == '--echo-print' then
-  prefix = prefix .. [[do
+do
  local draw,echo=print,printh
  print=function(...) echo((...)) return draw(...) end
 end
-]]
-end
+]=]):format(name, name):gsub('POLL', id .. '_poll'):gsub('WRAP', id .. '_wrap')
 -- Keep the user's chunk in its original scope: PICO-8 can see top-level
 -- *local* callbacks. A do/end block around the cart would hide them.
 local suffix = ([=[

@@ -20,7 +20,7 @@ stop() {
 cleanup() {
   local status=$?
   if (( status )); then
-    for f in "$work"/{watcher.log,launches} "$TMPDIR"/phase8-dev.*/pico8/log.txt; do
+    for f in "$work"/{watcher.log,game.log,launches} "$TMPDIR"/phase8-dev.*/pico8/log.txt; do
       if [[ -f $f ]]; then cat "$f" >&2; fi
     done
   fi
@@ -91,7 +91,7 @@ await() {
 }
 start() {
   : > "$LAUNCHES"
-  "$repo/bin/phase8-dev" "$@" >> "$work/watcher.log" 2>&1 & watcher=$!
+  "$repo/bin/phase8-dev" >> "$work/game.log" 2>> "$work/watcher.log" & watcher=$!
 }
 config_unchanged() { cmp "$work/original-config" "$config_dir/config.txt" || fail 'user config changed'; }
 launch() {
@@ -116,6 +116,9 @@ finish() {
   [[ $(wc -l < "$LAUNCHES") -eq $1 ]] || fail 'unexpected extra player launch'
   stop
   config_unchanged
+  if grep -Fq $'\033[' "$work/watcher.log" "$work/game.log"; then fail 'terminal codes in redirected output'; fi
+  if grep -Eq 'PICO-8 runtime error|^Built |^Watching ' "$work/game.log"; then fail 'diagnostic on stdout'; fi
+  if grep -Eq '^(ordinary host message|screen text|echo this)$' "$work/watcher.log"; then fail 'game message on stderr'; fi
   while IFS=$'\t' read -r p _; do
     if kill -0 "$p" 2>/dev/null; then fail "test player $p survived watcher shutdown"; fi
   done < "$LAUNCHES"
@@ -127,16 +130,16 @@ finish() {
 # is alive but cannot poll for the fix. Wait through the normal six seconds.
 # Mention button in a comment so the runner exercises its native probe too.
 save broken 'printh("ordinary host message")
-print("screen only")
+print("screen text")
 function _draw() local dir=true; local dir_x=dir.x end -- button'
-start --no-echo-print
+start
 await launch 1 dev00000001.p8
 ack dev00000001.p8 broken
 await grep -Fq 'PICO-8 runtime error' "$work/watcher.log"
 await grep -Fq "_draw: attempt to index local 'dir' (a boolean value)" "$work/watcher.log"
 await grep -Fq 'stack traceback:' "$work/watcher.log"
-await line "$work/watcher.log" 'ordinary host message'
-if line "$work/watcher.log" 'screen only'; then fail 'echoed screen text with --no-echo-print'; fi
+await line "$work/game.log" 'ordinary host message'
+await line "$work/game.log" 'screen text'
 old=$pid
 save corrected
 await launch 2 dev00000002.p8
@@ -164,12 +167,15 @@ save retry 'function _init()
  cls(0)
  local x,y=print("echo this",10,12,7)
  assert(x>10 and type(y)=="number")
+ local drawn=false
+ for i=10,x-1 do for j=12,17 do if pget(i,j)==7 then drawn=true end end end
+ assert(drawn)
  printh("print returned its coordinates")
 end'
 await launch 3 dev00000002.p8
 ack dev00000002.p8 retry
-await line "$work/watcher.log" 'echo this'
-await line "$work/watcher.log" 'print returned its coordinates'
+await line "$work/game.log" 'echo this'
+await line "$work/game.log" 'print returned its coordinates'
 save fifth; ack dev00000003.p8 fifth
 finish 3
 printf 'Recovery passed; user config unchanged, no release output, staging files or surviving players.\n'

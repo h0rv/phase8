@@ -3,7 +3,7 @@
 set -eu
 export LC_ALL=C
 unset CDPATH
-usage() { printf 'Usage: phase8 dev [--no-echo-print] [entry]\n'; }
+usage() { printf 'Usage: phase8 dev [entry]\n'; }
 live=0 status_visible=0 green='' red='' dim='' reset=''
 if [[ -t 2 && ${TERM:-dumb} != dumb ]]; then
   live=1
@@ -27,8 +27,6 @@ built_status() {
   else printf '%sBuilt%s%s  %s%s/8192 tokens%s' "$green" "$reset" "${name:+ $name}" "$dim" "$tokens" "$reset" >&2; fi
   status_visible=1
 }
-echo_option=(--echo-print)
-if [[ ${1:-} == --no-echo-print ]]; then echo_option=(); shift; fi
 if [[ $# == 1 && ( $1 == --help || $1 == -h ) ]]; then usage; exit 0; fi
 [[ $# == 0 || ( $# == 1 && -n $1 ) ]] || { usage >&2; exit 2; }
 entry=${1:-}
@@ -65,12 +63,19 @@ stop_job() {
   fi
   wait "$pid" 2>/dev/null || :
 }
-cartty_pane=''
+cartty_pane='' cartty_readers=()
 close_cartty_pane() {
+  local pid
   if [[ -n $cartty_pane ]]; then
     tmux kill-pane -t "$cartty_pane" 2>/dev/null || :
     cartty_pane=''
   fi
+  for pid in ${cartty_readers[@]+"${cartty_readers[@]}"}; do
+    kill "$pid" 2>/dev/null || :
+    wait "$pid" 2>/dev/null || :
+  done
+  cartty_readers=()
+  rm -f -- "$work/cartty.out" "$work/cartty.err"
 }
 cleanup() {
   trap '' HUP INT TERM
@@ -90,12 +95,10 @@ mkdir "$stage" "$carts"
 run_endpoint() {
   local result=0
   set -m
-  if [[ -n $red && -t 1 ]]; then
+  if [[ -n $red ]]; then
     TMPDIR=$work "$runner" "$1" "$entry" "$stage" > "$work/diagnostics" 2>&1 &
-  elif [[ -n $red ]]; then
-    TMPDIR=$work "$runner" "$1" "$entry" "$stage" 2> "$work/diagnostics" &
   else
-    TMPDIR=$work "$runner" "$1" "$entry" "$stage" &
+    TMPDIR=$work "$runner" "$1" "$entry" "$stage" >&2 &
   fi
   build_pid=$!
   set +m
@@ -167,7 +170,9 @@ player_lines() {
 }
 start_player() {
   if (( live )); then
-    if [[ -t 1 ]]; then exec "$@" > >(player_lines) 2>&1; fi
+    # Use one reader on a shared terminal to preserve message order.
+    if [[ -t 1 && /dev/fd/1 -ef /dev/fd/2 ]]; then exec "$@" > >(player_lines) 2>&1; fi
+    if [[ -t 1 ]]; then exec "$@" > >(player_lines) 2> >(player_lines >&2); fi
     exec "$@" 2> >(player_lines >&2)
   fi
   exec "$@"
@@ -198,10 +203,22 @@ launch_player() {
     if [[ -n ${TMUX:-} ]]; then
       local target=()
       if [[ -n ${TMUX_PANE:-} ]]; then target=(-t "$TMUX_PANE"); fi
-      if cartty_pane=$(tmux split-window -d -P -F '#{pane_id}' ${target[@]+"${target[@]}"} -- "$active_player" --watch "$cart"); then return 0; fi
+      mkfifo "$work/cartty.out" "$work/cartty.err" || die 'cannot create Cartty output streams'
+      if (( live )) && [[ -t 1 ]]; then player_lines < "$work/cartty.out" &
+      else cat "$work/cartty.out" & fi
+      cartty_readers+=("$!")
+      if (( live )); then player_lines < "$work/cartty.err" >&2 &
+      else cat "$work/cartty.err" >&2 & fi
+      cartty_readers+=("$!")
+      # Only stdin and /dev/tty belong to the game pane. Pass paths as argv,
+      # not as shell source, so the watcher retains both diagnostic streams.
+      # shellcheck disable=SC2016 # Positional arguments belong to the pane's shell.
+      if cartty_pane=$(tmux split-window -h -d -P -F '#{pane_id}' ${target[@]+"${target[@]}"} -- \
+        sh -c 'exec "$1" --watch "$2" >"$3" 2>"$4"' sh "$active_player" "$cart" "$work/cartty.out" "$work/cartty.err"); then return 0; fi
     fi
-    printf 'In a second terminal, run: %q --watch %q\n' "$active_player" "$cart" >&2
-    return 0
+    if [[ -n ${TMUX:-} ]]; then die 'Cartty could not open a tmux pane. Check that the tmux session has room for another pane.'; fi
+    if [[ ! -t 0 || ! -t 1 ]]; then die 'Cartty needs an interactive terminal. Run phase8 dev from a terminal, or configure a different player.'; fi
+    die 'Cartty needs tmux. Install tmux and rerun phase8 dev.'
   fi
   set -m
   case $active_kind in
@@ -260,7 +277,7 @@ publish() {
   if [[ $kind == pico8 ]]; then
     generation=$((generation+1))
     printf -v newest 'dev%08d.p8' "$generation"
-    if "${instrument[@]}" instrument "$stage/game.p8" "$carts/$newest" ${echo_option[@]+"${echo_option[@]}"}; then
+    if "${instrument[@]}" instrument "$stage/game.p8" "$carts/$newest"; then
       kind=persistent
       if [[ $active_kind == persistent && $player == "$active_player" ]] && kill -0 "$player_pid" 2>/dev/null; then reuse=1; fi
     else printf 'phase8 dev: could not prepare live reload; using player restart\n' >&2; fi
@@ -312,6 +329,39 @@ pending=0
 watch_paths
 if [[ -z $entry && ! -e $root/phase8.config.lua && ! -L $root/phase8.config.lua ]]; then
   die 'no phase8.config.lua in the current directory or its parents; supply an entry for standalone use'
+fi
+# Give a standalone terminal the same layout as a dev command run inside tmux.
+# A private server inherits this shell's environment and owns no other sessions.
+if [[ -z ${TMUX:-} && -t 0 ]] && command -v tmux >/dev/null &&
+   "$runner" --dev-player "$entry" "$stage" >/dev/null 2>&1 &&
+   { IFS= read -r -d '' _player && IFS= read -r -d '' kind; } < "$stage/player" && [[ $kind == cartty ]]; then
+  socket=${work##*/}
+  # Preserve shell redirections across the tmux server boundary. With an
+  # ordinary interactive invocation, both streams stay in the left pane.
+  relay=()
+  for fd in 1 2; do
+    if [[ ! -t $fd ]]; then
+      mkfifo "$work/fd$fd"
+      cat < "$work/fd$fd" >&"$fd" & relay+=($!)
+    fi
+  done
+  # shellcheck disable=SC2329 # EXIT trap
+  finish_workspace() {
+    trap '' HUP INT TERM
+    tmux -L "$socket" kill-server 2>/dev/null || :
+    for pid in ${relay[@]+"${relay[@]}"}; do kill "$pid" 2>/dev/null || :; wait "$pid" 2>/dev/null || :; done
+    cleanup
+  }
+  trap finish_workspace EXIT
+  trap 'exit 0' HUP INT TERM
+  # shellcheck disable=SC2016 # The shell inside the session opens its streams.
+  tmux -L "$socket" -f /dev/null new-session -s phase8 -n dev -c "$PWD" sh -c '
+    work=$1; shift
+    if [ -p "$work/fd1" ]; then exec >"$work/fd1"; fi
+    if [ -p "$work/fd2" ]; then exec 2>"$work/fd2"; fi
+    exec "$@"
+  ' sh "$work" "$0" "$@" \; set-option -g mouse on >"$(tty)"
+  exit $?
 fi
 project_name=${root##*/}
 printf 'Watching %s  %s(Ctrl-C to stop)%s\n' "${project_name:-/}" "$dim" "$reset" >&2

@@ -24,7 +24,7 @@ jobs:
       - name: Complete commands in Bash, Zsh and Fish
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y expect zsh fish
+          sudo apt-get install -y expect zsh fish tmux
           bash tests/completions.sh bash zsh fish
       - run: mise run e2e
       - run: mise run editor-check

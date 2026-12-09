@@ -18,12 +18,12 @@ export PATH="$work/bin:$PATH" FAKE08="$work/bin/FAKE08" TMPDIR="$work/tmp" LC_AL
 cd "$work"
 node "$root/tests/fixtures/dev/check.mjs"
 
-phase8 --help | grep -F 'phase8 dev [--no-echo-print] [entry]'
-phase8 dev --no-echo-print --help | grep -F 'phase8 dev [--no-echo-print] [entry]'
+phase8 --help | grep -F 'phase8 dev [entry]'
+phase8 dev --help | grep -F 'phase8 dev [entry]'
 phase8 run -h | grep -F 'phase8 run [entry]'
 phase8 build --help | grep -F 'phase8 build'
 if phase8 dev a b > error 2>&1; then exit 1; else [[ $? == 2 ]]; fi
-grep -F 'phase8 dev [--no-echo-print] [entry]' error
+grep -F 'phase8 dev [entry]' error
 if phase8 dev > error 2>&1; then exit 1; else [[ $? == 1 ]]; fi
 grep -F 'no phase8.config.lua' error
 

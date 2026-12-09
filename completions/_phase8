@@ -7,15 +7,14 @@ help=('(- *)-h[Show help]' '(- *)--help[Show help]')
 if (( CURRENT > 2 )); then
   case $words[2] in
     init|completions|run|dev|editor|build|types)
-      (( CURRENT == 3 )) || [[ $words[2] == dev && $words[3] == --no-echo-print && $CURRENT -eq 4 ]] || return 1
+      (( CURRENT == 3 )) || return 1
       local cmd=$words[2]
       shift words
       (( CURRENT-- ))
       case $cmd in
         init) _arguments $help '1:language:(lua pico8 teal fennel moonscript yuescript typescript luau)' ;;
         completions) _arguments $help '1:shell:(bash zsh fish)' ;;
-        dev) _arguments $help '--no-echo-print[Keep screen text out of the terminal]' '1:entry:_files' ;;
-        run) _arguments $help '1:entry:_files' ;;
+        run|dev) _arguments $help '1:entry:_files' ;;
         *) _arguments $help ;;
       esac
       return ;;
