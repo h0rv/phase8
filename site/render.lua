@@ -33,6 +33,11 @@ local function raw(path)
   local f = assert(io.open(path,'rb')); local s = assert(f:read('a')); assert(f:close()); return s
 end
 local function read(path) return (raw(path):gsub('%s+$','')) end
+-- Change the stylesheet URL whenever its bytes change, including on cached Pages sites.
+local css = raw('site/style.css')
+local hash = 2166136261
+for i=1,#css do hash = ((hash ~ css:byte(i)) * 16777619) & 0xffffffff end
+local stylesheet = ('style.css?v=%08x'):format(hash)
 local function write(path,text)
   local f = assert(io.open(out .. '/' .. path,'wb')); assert(f:write(text)); assert(f:close())
 end
@@ -163,7 +168,7 @@ local function page(id,title,body)
   write(id .. '.html', table.concat({'<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">',
     '<title>',title,' · phase8</title><meta name="description" content="',desc,'"><link rel="canonical" href="',url,'">',
     '<meta property="og:type" content="website"><meta property="og:title" content="',attribute(title),' · phase8"><meta property="og:description" content="',desc,'"><meta property="og:url" content="',url,'"><meta property="og:image" content="',base,'phase8-lockup.png"><meta property="og:image:alt" content="phase8">',
-    '<link rel="icon" href="lua_pico_8.png"><link rel="stylesheet" href="style.css"><script defer src="copy.js"></script>',
+    '<link rel="icon" href="lua_pico_8.png"><link rel="stylesheet" href="',stylesheet,'"><script defer src="copy.js"></script>',
     '</head><body><a class="skip" href="#content">Skip to content</a>',
     '<header><a href="index.html"><img src="phase8-lockup.png" width="264" height="90" alt="phase8"></a><a href="',repo,'">GitHub repository</a></header>',
     '<div class="layout"><aside>',navigation,'</aside><details class="mobile-nav"><summary>Documentation menu</summary>',navigation,'</details>',
