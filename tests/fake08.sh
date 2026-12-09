@@ -47,17 +47,19 @@ lua "$root/dist/phase8.lua" probe.lua -o probe.out.lua
 ./replay "$root/examples/pico8/ball.p8" ball
 # Test the installed runner from the user's own directory, not the checkout.
 (cd "$root" && luarocks make --tree="$work/rocks" phase8-scm-1.rockspec)
+unset PHASE8_PLAYER FAKE08
 export PATH="$work/rocks/bin:$PATH" PICO8="$work/test-console" REPLAY_DIR="$work"
 cat > "$PICO8" <<'CONSOLE'
 #!/usr/bin/env bash
 set -eu
-test "$1" = -run
+test "$#" = 2 && test "$1" = -run || exit 1
 cd "$REPLAY_DIR"
 exec ./replay "$2" ball
 CONSOLE
 chmod +x "$PICO8"
-for entry in "$root"/examples/*/main.*; do
+for entry in "$root"/examples/{lua,teal,fennel,moonscript,yuescript,typescript,luau}/main.*; do
   printf 'Replaying %s\n' "${entry#"$root"/}"
+  rm -f "$work/ball.p8"
   "$root/mise-tasks/cart" "$entry" "$work/ball.p8"
   ./replay "$work/ball.p8" ball
   project="$work/saved files/${entry##*.}"
@@ -84,6 +86,9 @@ ln -s "$work/test-console" "$work/rocks/bin/pico8"
 printf '#!/bin/sh\nexit 74\n' > "$work/rocks/bin/FAKE08"
 chmod +x "$work/rocks/bin/FAKE08"
 phase8 run "player's ball.lua"
+# The preferred explicit player must not silently fall back to PATH.
+rm "$work/rocks/bin/pico8"
+cp "$work/rocks/bin/FAKE08" "$work/rocks/bin/pico8"
 FAKE08="$work/test-fake08" phase8 run "player's ball.lua"
 PHASE8_PLAYER="$work/test-fake08" PICO8=/invalid FAKE08=/invalid phase8 run "player's ball.lua"
 rm "$work/rocks/bin/pico8" "$work/rocks/bin/FAKE08"

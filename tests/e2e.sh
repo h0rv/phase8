@@ -88,6 +88,14 @@ for host in fennel standalone; do
       operators)
         env -i PATH="$PATH" LC_ALL=C z8lua "$fixtures/runtime/z8driver.lua" "$out.lua" > "$out.stdout"
         diff -u "$work/operators.oracle" "$out.stdout";;
+      stress)
+        "$shrink" "$out.p8" "$out.packaged.lua"
+        env -i PATH="$PATH" LC_ALL=C z8lua - "$out.packaged.lua" > "$out.stdout" <<'LUA'
+dofile(arg[1])
+_init()
+LUA
+        # part m returns m + 41, so the four modules sum to 174.
+        printf '174\n' | diff -u - "$out.stdout";;
       golden) diff -u "$work/expected.p8" "$out.p8";;
       runtime)
         diff -u "$work/runtime-expected.p8" "$out.p8"
@@ -98,7 +106,8 @@ for host in fennel standalone; do
   done
 done
 # Run every guide's cartridge for two complete trips across the screen.
-for entry in examples/*/main.*; do
+for entry in examples/{lua,teal,fennel,moonscript,yuescript,typescript,luau}/main.*; do
+  rm -f "$work/ball.p8" "$work/ball.lua"
   "$root/mise-tasks/cart" "$entry" "$work/ball.p8"
   "$shrink" "$work/ball.p8" "$work/ball.lua"
   env -i PATH="$PATH" LC_ALL=C z8lua "$fixtures/ball-driver.lua" "$work/ball.lua"
