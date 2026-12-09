@@ -16,6 +16,10 @@ die() { clear_status; printf '%sError%s  %s\n' "$red" "$reset" "$*" >&2; exit 1;
 built_status() {
   local name=${watched_entry#"$root/"} tokens size cols
   IFS= read -r tokens < "$stage/tokens" && [[ $tokens =~ ^[0-9]+$ ]] || die 'missing token count'
+  if [[ -n $cartty_pid ]]; then
+    log_cartty "Built $name  $tokens/8192 tokens"
+    return
+  fi
   if (( ! live )); then printf 'Built %s  %s/8192 tokens\n' "$name" "$tokens" >&2; return; fi
   # Keep the live summary on one physical line, even for deeply nested entries.
   size=$(stty size <&2 2>/dev/null) || size='0 80'; cols=${size##* }
@@ -63,25 +67,33 @@ stop_job() {
   fi
   wait "$pid" 2>/dev/null || :
 }
-cartty_pane='' cartty_readers=()
-close_cartty_pane() {
-  local pid
-  if [[ -n $cartty_pane ]]; then
-    tmux kill-pane -t "$cartty_pane" 2>/dev/null || :
-    cartty_pane=''
+cartty_pid='' log_pid=''
+log_cartty() {
+  printf '%s\n' "$1" >> "$work/cartty.log"
+  if [[ ! -t 2 ]]; then printf '%s\n' "$1" >&2; fi
+}
+stop_cartty() {
+  if [[ -n $cartty_pid ]]; then
+    # Cartty shares our foreground process group. Never signal the group.
+    local n=0
+    kill -TERM "$cartty_pid" 2>/dev/null || :
+    while kill -0 "$cartty_pid" 2>/dev/null && (( n < 12 )); do sleep 0.1; n=$((n+1)); done
+    kill -KILL "$cartty_pid" 2>/dev/null || :
+    wait "$cartty_pid" 2>/dev/null || :
+    cartty_pid=''
   fi
-  for pid in ${cartty_readers[@]+"${cartty_readers[@]}"}; do
-    kill "$pid" 2>/dev/null || :
-    wait "$pid" 2>/dev/null || :
-  done
-  cartty_readers=()
-  rm -f -- "$work/cartty.out" "$work/cartty.err"
+  if [[ -n $log_pid ]]; then
+    kill "$log_pid" 2>/dev/null || :
+    wait "$log_pid" 2>/dev/null || :
+    log_pid=''
+  fi
+  rm -f -- "$work/cartty.stdin" "$work/cartty.log"
 }
 cleanup() {
   trap '' HUP INT TERM
   stop_job "$build_pid"
   stop_job "$player_pid"
-  close_cartty_pane
+  stop_cartty
   if (( status_visible )); then printf '\n' >&2; fi
   rm -rf -- "$work"
 }
@@ -89,16 +101,27 @@ trap cleanup EXIT
 trap 'quitting=1' HUP INT TERM
 check_quit() {
   if (( quitting )) || ! kill -0 "$owner" 2>/dev/null; then exit 0; fi
+  if [[ -n $cartty_pid ]] && ! kill -0 "$cartty_pid" 2>/dev/null; then
+    local result=0
+    wait "$cartty_pid" || result=$?
+    cartty_pid=''
+    exit "$result"
+  fi
 }
 carts=$work/carts
 mkdir "$stage" "$carts"
 run_endpoint() {
   local result=0
   set -m
-  if [[ -n $red ]]; then
-    TMPDIR=$work "$runner" "$1" "$entry" "$stage" > "$work/diagnostics" 2>&1 &
+  if [[ -n $cartty_pid && -t 2 ]]; then
+    TMPDIR=$work "$runner" "$1" "$entry" "$stage" >> "$work/cartty.log" 2>&1 &
+  elif [[ -n $cartty_pid || -z $red ]]; then
+    # Keep redirected diagnostics streaming, even if the build never finishes.
+    local log=$work/startup.log
+    if [[ -n $cartty_pid ]]; then log=$work/cartty.log; fi
+    (set +m; set -o pipefail; TMPDIR=$work "$runner" "$1" "$entry" "$stage" 2>&1 | tee -a "$log" >&2) &
   else
-    TMPDIR=$work "$runner" "$1" "$entry" "$stage" >&2 &
+    TMPDIR=$work "$runner" "$1" "$entry" "$stage" > "$work/diagnostics" 2>&1 &
   fi
   build_pid=$!
   set +m
@@ -108,7 +131,8 @@ run_endpoint() {
   wait "$build_pid" || result=$?
   check_quit
   build_pid=
-  if [[ -n $red && -s $work/diagnostics ]]; then
+  if [[ -z $cartty_pid && -n $red && -s $work/diagnostics ]]; then
+    cat "$work/diagnostics" >> "$work/startup.log"
     if (( result )); then printf '%s' "$red" >&2; fi
     cat "$work/diagnostics" >&2
     if (( result )); then printf '%s' "$reset" >&2; fi
@@ -195,30 +219,23 @@ prepare_pico_home() {
   done
 }
 launch_player() {
-  close_cartty_pane
+  stop_cartty
   if [[ $active_kind == persistent || $active_kind == pico8 ]]; then prepare_pico_home || die 'cannot prepare private PICO-8 preferences'; fi
   stop_job "$player_pid"; player_pid=
   check_quit
   if [[ $active_kind == cartty ]]; then
-    if [[ -n ${TMUX:-} ]]; then
-      local target=()
-      if [[ -n ${TMUX_PANE:-} ]]; then target=(-t "$TMUX_PANE"); fi
-      mkfifo "$work/cartty.out" "$work/cartty.err" || die 'cannot create Cartty output streams'
-      if (( live )) && [[ -t 1 ]]; then player_lines < "$work/cartty.out" &
-      else cat "$work/cartty.out" & fi
-      cartty_readers+=("$!")
-      if (( live )); then player_lines < "$work/cartty.err" >&2 &
-      else cat "$work/cartty.err" >&2 & fi
-      cartty_readers+=("$!")
-      # Only stdin and /dev/tty belong to the game pane. Pass paths as argv,
-      # not as shell source, so the watcher retains both diagnostic streams.
-      # shellcheck disable=SC2016 # Positional arguments belong to the pane's shell.
-      if cartty_pane=$(tmux split-window -h -d -P -F '#{pane_id}' ${target[@]+"${target[@]}"} -- \
-        sh -c 'exec "$1" --watch "$2" >"$3" 2>"$4"' sh "$active_player" "$cart" "$work/cartty.out" "$work/cartty.err"); then return 0; fi
-    fi
-    if [[ -n ${TMUX:-} ]]; then die 'Cartty could not open a tmux pane. Check that the tmux session has room for another pane.'; fi
-    if [[ ! -t 0 || ! -t 1 ]]; then die 'Cartty needs an interactive terminal. Run phase8 dev from a terminal, or configure a different player.'; fi
-    die 'Cartty needs tmux. Install tmux and rerun phase8 dev.'
+    local pg fg
+    read -r pg fg < <(ps -o pgid=,tpgid= -p "$$") && [[ $pg == "$fg" && $pg != 0 ]] ||
+      die 'Cartty needs an interactive terminal. Run phase8 dev in the foreground, or configure a different player.'
+    printf 'Watching %s  (Ctrl-Q to quit)\n' "${project_name:-/}" > "$work/cartty.log"
+    cat "$work/startup.log" >> "$work/cartty.log"
+    mkfifo "$work/cartty.stdin" || die 'cannot create Cartty log stream'
+    # A slow or exiting reader must not block the watcher or its signal traps.
+    # Leave job control off: Cartty reads /dev/tty, not its log stream, for keys.
+    set +m
+    tail -n +1 -f "$work/cartty.log" > "$work/cartty.stdin" & log_pid=$!
+    "$active_player" --watch --logs - "$cart" < "$work/cartty.stdin" & cartty_pid=$!
+    return 0
   fi
   set -m
   case $active_kind in
@@ -292,6 +309,7 @@ rebuild() {
   clear_status
   rm -f -- "$stage/watch" "$stage/game.p8" "$stage/player" "$stage/tokens"
   local built=0 previous_entry=$watched_entry
+  : > "$work/startup.log"
   touch "$work/build-start"
   if run_endpoint --dev-build && [[ -f $stage/game.p8 ]]; then built=1; fi
   # If an external #include disappeared, the failed build may not list it.
@@ -322,46 +340,15 @@ LUA
   fi
   if (( built )); then
     if publish; then built_status
+    elif [[ -n $cartty_pid ]]; then log_cartty 'Player launch failed  Waiting for changes.'
     else printf '%sPlayer launch failed%s  Waiting for changes.\n' "$red" "$reset" >&2; fi
+  elif [[ -n $cartty_pid ]]; then log_cartty 'Build failed  Waiting for changes.'
   else printf '%sBuild failed%s  Waiting for changes.\n' "$red" "$reset" >&2; fi
 }
 pending=0
 watch_paths
 if [[ -z $entry && ! -e $root/phase8.config.lua && ! -L $root/phase8.config.lua ]]; then
   die 'no phase8.config.lua in the current directory or its parents; supply an entry for standalone use'
-fi
-# Give a standalone terminal the same layout as a dev command run inside tmux.
-# A private server inherits this shell's environment and owns no other sessions.
-if [[ -z ${TMUX:-} && -t 0 ]] && command -v tmux >/dev/null &&
-   "$runner" --dev-player "$entry" "$stage" >/dev/null 2>&1 &&
-   { IFS= read -r -d '' _player && IFS= read -r -d '' kind; } < "$stage/player" && [[ $kind == cartty ]]; then
-  socket=${work##*/}
-  # Preserve shell redirections across the tmux server boundary. With an
-  # ordinary interactive invocation, both streams stay in the left pane.
-  relay=()
-  for fd in 1 2; do
-    if [[ ! -t $fd ]]; then
-      mkfifo "$work/fd$fd"
-      cat < "$work/fd$fd" >&"$fd" & relay+=($!)
-    fi
-  done
-  # shellcheck disable=SC2329 # EXIT trap
-  finish_workspace() {
-    trap '' HUP INT TERM
-    tmux -L "$socket" kill-server 2>/dev/null || :
-    for pid in ${relay[@]+"${relay[@]}"}; do kill "$pid" 2>/dev/null || :; wait "$pid" 2>/dev/null || :; done
-    cleanup
-  }
-  trap finish_workspace EXIT
-  trap 'exit 0' HUP INT TERM
-  # shellcheck disable=SC2016 # The shell inside the session opens its streams.
-  tmux -L "$socket" -f /dev/null new-session -s phase8 -n dev -c "$PWD" sh -c '
-    work=$1; shift
-    if [ -p "$work/fd1" ]; then exec >"$work/fd1"; fi
-    if [ -p "$work/fd2" ]; then exec 2>"$work/fd2"; fi
-    exec "$@"
-  ' sh "$work" "$0" "$@" \; set-option -g mouse on >"$(tty)"
-  exit $?
 fi
 project_name=${root##*/}
 printf 'Watching %s  %s(Ctrl-C to stop)%s\n' "${project_name:-/}" "$dim" "$reset" >&2

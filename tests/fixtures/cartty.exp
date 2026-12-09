@@ -1,0 +1,67 @@
+# Run the watcher under a real controlling terminal. Only the mock player
+# prefixes a line with pane:, so direct writes cannot pass as log pane data.
+lassign $argv dev work mode
+set timeout 20
+if {$mode eq "redirected"} {
+    spawn -noecho sh -c {exec "$1" >"$2/dev.out" 2>"$2/dev.log"} sh $dev $work
+} else {
+    spawn -noecho $dev
+}
+proc see {pattern} {
+    expect {
+        -re $pattern {return}
+        timeout {error "timed out waiting for $pattern"}
+        eof {error "watcher exited before $pattern"}
+    }
+}
+proc save {value} {
+    global work
+    set f [open [file join $work edit] w]; puts $f "print(\"$value\")"; close $f
+    file rename -force [file join $work edit] main.pico.lua
+}
+proc contents {file} {
+    set f [open $file r]; set text [read $f]; close $f; return $text
+}
+proc observed {value} {
+    global env
+    for {set n 0} {$n < 100} {incr n} {
+        if {[string first "print(\"$value\")" [contents $env(TEST_LOG)]] >= 0} {return}
+        after 100
+    }
+    error "Cartty did not observe $value"
+}
+see {cartty game screen}
+set built {pane:[^\r\n]*Built main\.pico\.lua +3/8192 tokens}
+see $built
+observed first
+set cart [lindex [glob -directory $env(TMPDIR) phase8-dev.*/game.p8] 0]
+set good [contents $cart]
+save BROKEN
+see {pane:[^\r\n]*invalid source}
+see {pane:[^\r\n]*Build failed}
+if {[contents $cart] ne $good} {error "failed build replaced the playable cart"}
+save recovered
+see $built
+observed recovered
+if {$mode eq "terminal"} {
+    # The game reads keys from /dev/tty, and quitting it must stop the watcher.
+    send -- "\021"
+} else {
+    send -- "\003"
+}
+expect {
+    eof {}
+    timeout {error "watcher did not exit: $mode"}
+}
+lassign [wait] pid id failed status
+if {$failed || $status ni {0 130}} {error "watcher exited with status $status"}
+if {$mode eq "redirected"} {
+    set stdout [contents [file join $work dev.out]]
+    set stderr [contents [file join $work dev.log]]
+    if {[string first "invalid source" $stderr] < 0 || ![regexp {Built main\.pico\.lua +3/8192 tokens} $stderr]} {
+        error "redirected stderr lost build status or diagnostic: $stderr"
+    }
+    if {[string first "cartty stdout message" $stdout] < 0 || [string first "cartty stderr message" $stderr] < 0 ||
+        [string first "cartty stdout message" $stderr] >= 0 || [string first "cartty stderr message" $stdout] >= 0 ||
+        [string first "cartty game screen" "$stdout$stderr"] >= 0} {error "incorrect redirection: stdout=$stdout stderr=$stderr"}
+}
