@@ -137,12 +137,22 @@ run_tool() {
   shift
   "${program%$'\n.'}" "$@"
 }
+find_mac_pico8() {
+  [[ $(uname -s) == Darwin ]] || return 1
+  local dir exe
+  for dir in "${HOME:-}/Applications" /Applications; do
+    exe=$dir/PICO-8.app/Contents/MacOS/pico8
+    if [[ -f $exe && -x $exe ]]; then console=("$exe" -run); return 0; fi
+  done
+  return 1
+}
 select_player() {
   if [[ -n ${PHASE8_PLAYER:-} ]]; then console=("$PHASE8_PLAYER")
   elif [[ -n ${PICO8:-} ]]; then console=("$PICO8" -run)
   elif [[ -n ${FAKE08:-} ]]; then console=("$FAKE08")
   elif [[ -n $tool_player ]]; then console=("$tool_player")
   elif type -P pico8 >/dev/null; then console=(pico8 -run)
+  elif find_mac_pico8; then :
   elif type -P FAKE08 >/dev/null; then console=(FAKE08)
   else die 'No player found. Install PICO-8 or the FAKE-08 desktop player: https://horv.co/phase8/tools.html'
   fi

@@ -88,4 +88,15 @@ FAKE08="$work/test-fake08" phase8 run "player's ball.lua"
 PHASE8_PLAYER="$work/test-fake08" PICO8=/invalid FAKE08=/invalid phase8 run "player's ball.lua"
 rm "$work/rocks/bin/pico8" "$work/rocks/bin/FAKE08"
 ln -s "$work/test-fake08" "$work/rocks/bin/FAKE08"
-if ! command -v pico8 >/dev/null; then phase8 run "player's ball.lua"; fi
+if ! command -v pico8 >/dev/null; then
+  # Exercise macOS discovery without launching a developer's real player.
+  mkdir -p "$work/home/Applications/PICO-8.app/Contents/MacOS"
+  ln -s "$work/test-console" "$work/home/Applications/PICO-8.app/Contents/MacOS/pico8"
+  printf '#!/bin/sh\necho Darwin\n' > "$work/rocks/bin/uname"
+  chmod +x "$work/rocks/bin/uname"
+  rm "$work/rocks/bin/FAKE08"
+  HOME="$work/home" phase8 run "player's ball.lua"
+  ln -s "$work/test-fake08" "$work/rocks/bin/FAKE08"
+  printf '#!/bin/sh\necho Linux\n' > "$work/rocks/bin/uname"
+  phase8 run "player's ball.lua"
+fi

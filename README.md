@@ -63,7 +63,7 @@ The [bouncing ball example](https://horv.co/phase8/ball.html) shows the same gam
 phase8 run main.tl
 ```
 
-Put `FAKE08` or `pico8` on your PATH, or set `FAKE08` or `PICO8` to the player executable. To use another player, set `PHASE8_PLAYER` to an executable that accepts one cartridge path. The runner opens a temporary cartridge. Close the player, edit the source and repeat the command to try the change. For a game written in standard Lua, you do not need a frontend compiler.
+On macOS, phase8 finds `PICO-8.app` in `~/Applications` or `/Applications`. You can also put `pico8` or `FAKE08` on PATH, or set `PICO8` or `FAKE08` to the player executable. To use another player, set `PHASE8_PLAYER` to an executable that accepts one cartridge path. The runner opens a temporary cartridge. Close the player, edit the source and repeat the command to try the change. For a game written in standard Lua, you do not need a frontend compiler.
 
 ## Develop phase8
 
