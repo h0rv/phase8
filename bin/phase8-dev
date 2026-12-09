@@ -177,7 +177,6 @@ publish() {
   if (( ! reuse )); then launch_player; fi
 }
 rebuild() {
-  printf 'phase8 dev: building %s\n' "${entry:-project}" >&2
   rm -f -- "$stage/watch" "$stage/game.p8" "$stage/player"
   local built=0 previous_entry=$watched_entry
   touch "$work/build-start"
@@ -216,9 +215,10 @@ watch_paths
 if [[ -z $entry && ! -e $root/phase8.config.lua && ! -L $root/phase8.config.lua ]]; then
   die 'no phase8.config.lua in the current directory or its parents; supply an entry for standalone use'
 fi
+project_name=${root##*/}
+printf 'Watching %s (Ctrl-C to stop)\n' "${project_name:-/}" >&2
 snapshot > "$work/seen" || :
 rebuild
-printf 'phase8 dev: watching %s (Ctrl-C to stop)\n' "$root" >&2
 while :; do
   check_quit
   sleep 0.25

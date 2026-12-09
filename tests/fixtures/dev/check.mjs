@@ -82,8 +82,9 @@ try {
   const first = await launch(0, 'initial_dependency');
   const counts = execFileSync('shrinko8', [first.path, '--input-count', '--parsable-count', '--no-count-compress'], {encoding: 'utf8'});
   const [, tokens] = counts.match(/^count:input:tokens:(\d+)/m);
-  await watch('watch status and accurate token usage', () => /watching/i.test(text(log)) &&
-    text(log).split('\n').some(line => /tokens/i.test(line) && new RegExp(`\\b${tokens}\\b`).test(line) && /8192/.test(line)));
+  await watch('compact build status', () => text(log).split('\n').includes(`Built main.lua  ${tokens}/8192 tokens`));
+  assert.match(text(log), /^Watching [^/\n]+ \(Ctrl-C to stop\)$/m);
+  assert.doesNotMatch(text(log), /phase8 dev: building/);
   assert.equal(text(file('release.p8')), 'original output\n');
   atomic('main.lua', main + 'printh("entry_changed",40000)\n');
   await launch(1, 'entry_changed');

@@ -497,7 +497,7 @@ if [[ $mode == dev-build ]]; then
   staged=$(mktemp "$dev_dir/.cart.XXXXXXXX")
   write_cart "$staged"
   mv -f "$staged" "$dev_dir/game.p8"; staged=
-  printf '%s tokens / 8192\n' "$tokens"
+  printf 'Built %s  %s/8192 tokens\n' "${entry#"$PWD/"}" "$tokens"
   exit 0
 fi
 if [[ $mode == explicit ]]; then
