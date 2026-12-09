@@ -9,6 +9,7 @@
     "luaTarget": "5.3",
     "noHeader": true,
     "noImplicitSelf": true,
+    "noImplicitGlobalVariables": true,
     "luaLibImport": "require-minimal"
   },
   "files": ["pico8.d.ts", "main.ts"]

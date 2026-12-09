@@ -58,7 +58,17 @@ For `require("a.b")`, phase8 searches the entry directory and then each `--path`
 
 The compiler emits dependencies before the modules that use them. Each module runs once inside its own function, so its locals stay private and its `return` supplies the imported value. Bundled modules each use one local in the outer chunk.
 
-The entry file runs at the top level so PICO-8 can call global hooks such as `_draw`. Phase8 removes a final `return` statement from the entry chunk and issues a warning. Other returns from the entry chunk are errors. Returns inside functions are unaffected.
+The cartridge entrypoint exports four callback names: `_init`, `_update`, `_update60` and `_draw`. Define the functions at the top level, using those exact names. For example:
+
+```lua
+local function _draw()
+  cls(1)
+end
+```
+
+Phase8 recognizes named functions and assignments of function literals, including a local declaration followed by a function definition. It emits the hook directly, without a registration call or wrapper. A local `_ENV` that would redirect the exported name is a compile error. Only the entrypoint gets this treatment. Local helpers, nested functions, table methods and required modules do not become cartridge callbacks. Ordinary Lua globals remain globals; use `local` for private Lua state. Native `.pico.lua` and `.p8` inputs bypass this compiler step.
+
+Phase8 removes a final `return` statement from the entry chunk and issues a warning. Other returns from the entry chunk are errors. Returns inside functions are unaffected.
 
 ## Operators and declarations
 

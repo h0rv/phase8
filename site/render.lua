@@ -147,8 +147,7 @@ for _,g in ipairs(choices) do
     content = source(assert(text:match('\n__lua__\n(.+)$'))) .. '<p>Native cartridge: ' .. count .. '. Press Ctrl+R in the PICO-8 editor to run.</p>'
   else
     content = figure(file,source(text,file)) .. shell('phase8 run ' .. file) .. '<p><a href="guide-' .. id .. '.html">' .. name .. ' setup and console API</a></p>'
-    if id=='typescript' then content = content .. '<p>TypeScriptToLua emits the script variables <code>x</code> and <code>dx</code> as globals. The Lua version declares them local, which accounts for part of the difference in token count.</p>' end
-    if id=='fennel' then content = content .. '<p>Fennel compiles the three local functions and then assigns them to the PICO-8 callbacks. The Lua sample defines the callbacks directly. Even after safe minification, the Fennel output keeps those assignments, the explicit nil values and the return statements.</p>' end
+
     content = content .. fold('game.pico.lua (' .. count .. ')',source(raw(previews .. '/' .. id .. '.lua')))
   end
   panels[#panels+1] = '<section class="language" id="' .. id .. '"><h2><a href="' .. website .. '">' .. name .. '</a></h2>' .. content .. '</section>'

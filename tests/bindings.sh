@@ -7,6 +7,10 @@ trap 'rm -rf "$work"' EXIT
 cd "$work"
 grep -E '^[a-z][a-z0-9]*$' "$root/bindings/api.txt" > names
 LC_ALL=C sort -cu names
+# Lowercasing a user name must not replace a console function, even unused ones.
+awk '{ print toupper($0) " = 1" }' names > caps.lua
+lua "$root/dist/phase8.lua" caps.lua --lowercase -o folded.lua
+lua -e 'local env = {}; assert(loadfile("folded.lua", "t", env))(); for name in io.lines("names") do assert(env[name] == nil, name) end'
 cp "$root/examples/typescript/"{tsconfig.json,package.json,package-lock.json,pico8.d.ts} .
 cp "$root/examples/teal/"{pico8.d.tl,tlconfig.lua} .
 while read -r name; do

@@ -39,6 +39,47 @@
 (local trig {:math.sin true :math.cos true :math.atan true})
 (fn child [parent] (setmetatable {} {:__index parent}))
 
+(local callbacks {:_init true :_update true :_update60 true :_draw true})
+
+(fn bare [n] (if (= n.tag :paren) (bare n.expr) n))
+
+;; Identify declarations, not just spellings. The last root function binding
+;; wins; closures over earlier locals must keep their own storage.
+(fn entry-bindings [block]
+  (local visible {})
+  (local exported {})
+  (local locals [])
+
+  (fn declare [n private?]
+    (when (. callbacks n.name)
+      (tset visible n.name (and private? n))
+      (when private? (table.insert locals n))))
+
+  (fn define [n]
+    (when (and (= n.tag :name) (. callbacks n.name))
+      (tset exported n.name (. visible n.name))))
+
+  (each [_ s (ipairs block)]
+    (case s.tag
+      :funcstmt (do
+                  (when s.scope (declare s.target (= s.scope :local)))
+                  (when (not s.method) (define s.target)))
+      (where tag (or (= tag :local) (= tag :global) (= tag :assign)))
+      (each [i n (ipairs (or s.targets s.names))]
+        (when s.names (declare n (= tag :local)))
+        (local v (. s.values i))
+        ;; An explicit global assignment wins even if its RHS is an alias.
+        ;; Earlier closures must keep the local they captured, not that alias.
+        (when (or (and v (= (. (bare v) :tag) :function))
+                  (and (not (. visible n.name))
+                       (or (= tag :assign) (= tag :global))))
+          (define n)))))
+  (local private {})
+  (each [_ n (ipairs locals)]
+    (local winner (. exported n.name))
+    (when (and winner (< n.first winner.first)) (tset private n true)))
+  (values exported private))
+
 (fn transform [block tokens ctx]
   (fn put [i s] (tset (. tokens i) :text s))
 
@@ -53,6 +94,14 @@
   ;; A declared global may still have a physical Lua local of the same name
   ;; in scope after we erase the declaration. Qualify just those references.
   (local masked-global {})
+  (local (exported private) (entry-bindings (if ctx.entry block [])))
+
+  (fn promoted? [n] (= (. exported n.name) n))
+
+  (fn check-env [scope n]
+    (when (. scope :_ENV)
+      (ctx.fail (. tokens n.first)
+                (.. "cannot promote " n.name " through a shadowed _ENV"))))
 
   (fn global-id [scope id]
     ;; Lua resolves globals through the lexical environment, not necessarily
@@ -64,16 +113,18 @@
     (local id (ctx.rename n.name))
     (local old (. scope n.name))
     (local masked (or (= old id) (= old masked-global)))
-    (tset scope n.name (and masked masked-global))
+    (tset scope n.name (or (and masked masked-global) false))
     (put n.first (if masked (global-id scope id) id)))
 
-  (fn bind [scope n]
+  (fn bind [scope n ?fresh]
     (local wanted (ctx.rename n.name))
     ;; A local `flr` must not capture a later replacement of `math.floor`.
-    (local id (if (and ctx.fresh (. native-names wanted))
+    (local id (if (or ?fresh (. private n)
+                      (and ctx.fresh (. native-names wanted)))
                   (ctx.fresh (.. "_p8_" wanted))
                   wanted))
-    (tset scope n.name id)
+    (when (promoted? n) (check-env scope n))
+    (tset scope n.name (if (promoted? n) n id))
     (put n.first id)
     id)
 
@@ -126,8 +177,6 @@
 
   (fn constant? [n]
     (or (= n.tag :number) (= n.tag :string) (= n.tag :boolean) (= n.tag :nil)))
-
-  (fn bare [n] (if (= n.tag :paren) (bare n.expr) n))
 
   ;; Read original decimal integers only. Leave hex, fractions and nested
   ;; arithmetic alone; the literal checker handles out-of-range operands.
@@ -235,10 +284,13 @@
                   masked (= binding masked-global)
                   key (and (or (not binding) masked) n.name)]
               (when key (check key n))
-              (put n.first
-                   (or (and key (. native key))
-                       (and masked (global-id scope (ctx.rename n.name)))
-                       binding (ctx.rename n.name)))
+              (when (and binding (= binding (. exported n.name)))
+                (check-env scope n))
+              (put n.first (or (and key (. native key))
+                               (and masked
+                                    (global-id scope (ctx.rename n.name)))
+                               (and (= (type binding) :string) binding)
+                               (ctx.rename n.name)))
               key)
       (where tag (or (= tag :field) (= tag :index)))
       (let [base (expr n.base scope :prefix)
@@ -289,27 +341,59 @@
       _ nil))
 
   (set expr walk-expr)
+  ;; MoonScript and Yue emit a forward declaration immediately followed by
+  ;; a function literal. There is no intervening evaluation to observe nil.
 
-  (fn declaration [s scope]
+  (fn immediate-function? [s id]
+    (and s (or (and (= s.tag :funcstmt) (not s.scope) (not s.method)
+                    (= s.target.tag :name) (= s.target.name id))
+               (and (= s.tag :assign) (= (length s.targets) 1)
+                    (= (. s.targets 1 :tag) :name) (= (. s.targets 1 :name) id)
+                    (= (length s.values) 1)
+                    (= (. (bare (. s.values 1)) :tag) :function)))))
+
+  (fn declaration [s scope following]
     (attr s.attr (+ s.first 1))
     ;; RHS names still refer to the enclosing bindings.
     (expressions s.values scope)
+    (local split? (accumulate [found false _ n (ipairs s.names)]
+                    (or found (promoted? n))))
+    (local helpers [])
     (each [_ n (ipairs s.names)]
       (attr n.attr (+ n.first 1))
-      (if (= s.tag :local) (bind scope n) (declare-global scope n)))
+      (if (not= s.tag :local) (declare-global scope n)
+          (and split? (not (promoted? n)))
+          (do
+            (when (= n.name :_ENV)
+              (ctx.fail (. tokens n.first)
+                        "cannot split a callback declaration with _ENV"))
+            (table.insert helpers (bind scope n true))) (bind scope n)))
+    (when split?
+      ;; Predeclare mixed-in private names with fresh ids so that they cannot
+      ;; capture references in the simultaneous initializer.
+      (put s.first (if (> (length helpers) 0)
+                       (.. "local " (table.concat helpers ",") ";")
+                       ""))
+      (when (= 0 (length s.values))
+        (if (and (= (length s.names) 1)
+                 (immediate-function? following (. s.names 1 :name)))
+            (replace s.first s.last "")
+            (put s.last (.. (. tokens s.last :text) "=nil")))))
     (when (= s.tag :global)
       (replace s.first (if (= 0 (length s.values)) s.last s.first) "")))
 
   (fn walk-statements [stmts scope]
-    (each [_ s (ipairs stmts)]
+    (each [i s (ipairs stmts)]
       (case s.tag
-        (where (or :global :local)) (declaration s scope)
+        (where (or :global :local)) (declaration s scope (. stmts (+ i 1)))
         :assign (do
                   (expressions s.targets scope)
                   (expressions s.values scope))
         :funcstmt (do
                     (if (= s.scope :local)
-                        (bind scope s.target)
+                        (do
+                          (when (promoted? s.target) (put s.first ""))
+                          (bind scope s.target))
                         (= s.scope :global)
                         (do
                           (put s.first "")
@@ -350,4 +434,4 @@
   (set statements walk-statements)
   (statements block {}))
 
-{: transform}
+{: transform : callbacks}

@@ -22,6 +22,8 @@ phase8 main.lua -o game.pico.lua
 
 This command takes Lua source. For a Fennel, Teal, MoonScript, YueScript, Luau or TypeScript game, set the source file as the [project entry](#build-a-project). Phase8 runs its compiler for you.
 
+Define `_init`, `_update`, `_update60` or `_draw` at the top level of your entry file. Phase8 exposes those functions to the console. Local helpers and callbacks inside imported modules stay private.
+
 Phase8 includes the modules your game imports by name. Add another module directory with `--path DIR`. Native libraries and desktop APIs aren’t available on the console; see the [compatibility notes](docs/compatibility.md).
 
 ## Start from a PICO-8 cartridge

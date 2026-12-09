@@ -4,6 +4,7 @@
                        :transform
                        :scopes
                        :bundler
+                       :callbacks
                        :cartsource
                        :picolex
                        :picorewrite])]

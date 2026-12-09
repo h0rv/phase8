@@ -1,12 +1,12 @@
 local x, dx
 
-export _init = ->
+_init = ->
   x, dx = 8, 2
 
-export _update = ->
+_update = ->
   x += dx
   dx = -dx if math.abs(x - 64) >= 56
 
-export _draw = ->
+_draw = ->
   cls 1
   circfill x, 64, 3, 10

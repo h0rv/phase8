@@ -1,6 +1,6 @@
 (local {: lex} (require :src.lexer))
 (local {: parse} (require :src.parser))
-(local {: transform} (require :src.transform))
+(local {: transform : callbacks} (require :src.transform))
 (local {: emit} (require :src.codegen))
 
 (fn diagnostic [tok level msg]
@@ -58,6 +58,12 @@
   (local sources {})
   (local reserved {}) ; user spellings across all discovered chunks
   (local exact {}) ; keep existing lowercase names, especially globals such as print
+  ;; Reserve the cart API even when no literal use appears in the input:
+  ;; compiler rewrites and PICO-8 itself use these names independently.
+  (each [word (string.gmatch "abs add all assert atan2 band bnot bor btn btnp bxor camera cartdata ceil chr circ circfill clip cls cocreate color coresume cos costatus count cstore cursor del deli dget dir dset extcmd fget fillp flip flr foreach fset getmetatable inext ipairs line load ls lshr map mapdraw max memcpy memset menuitem mget mid min mset music next ord oval ovalfill pack pairs pal palt peek peek2 peek4 pget poke poke2 poke4 print printh pset rawequal rawget rawlen rawset rect rectfill reload reset rnd rotl rotr rrect rrectfill run select serial setmetatable sfx sget sgn shl shr sin split spr sqrt srand sset sspr stat stop sub t time tline tonum tostr trace type unpack yield"
+                             "%S+")]
+    (tset exact word true))
+  (each [name (pairs callbacks)] (tset exact name true))
   (local function-origin {:file entry :line 1 :col 1})
 
   (fn source [path]
@@ -157,7 +163,8 @@
                                   id))))
 
         (transform block tokens
-                   {: warn
+                   {:entry entry?
+                    : warn
                     : fail
                     : rename
                     : fresh
