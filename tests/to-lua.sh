@@ -23,6 +23,7 @@ phase8 "$fixtures/sections.p8" -o sections.lua
 phase8 "$fixtures/sections.p8" > stdout.lua
 cmp sections.lua stdout.lua
 phase8 "$fixtures/sections.p8" -o - > stdout.lua
+[[ ! -e ./- ]] || fail 'created a literal file named -'
 cmp sections.lua stdout.lua
 phase8 "$root/examples/lua/main.lua" -o forward.lua
 phase8 "$root/examples/lua/main.lua" > stdout.lua

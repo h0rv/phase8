@@ -55,10 +55,7 @@ class Asset:
 
 
 def spec(path: Path) -> list[Asset]:
-    data = bounded(path, 4 << 20)
-    if not data:
-        return []
-    fields = os.fsdecode(data).split("\0")
+    fields = os.fsdecode(bounded(path, 4 << 20)).split("\0")
     if fields.pop() or len(fields) % 10:
         raise ValueError(f"{path}: expected ten NUL-terminated fields per asset")
     if len(fields) > 2560:

@@ -18,6 +18,8 @@ jobs:
         run: |
           mise exec -- luarocks make --tree="$RUNNER_TEMP/rocks" phase8-scm-1.rockspec
           "$RUNNER_TEMP/rocks/bin/phase8" tests/fixtures/game/main.lua -o "$RUNNER_TEMP/beacon.lua"
+          mise exec -- bash tests/starters.sh "$RUNNER_TEMP/rocks/bin/phase8"
+          mise exec -- bash tests/editor-setup.sh "$RUNNER_TEMP/rocks/bin/phase8"
       - run: mise run check
       - run: mise run e2e
       - run: mise run editor-check

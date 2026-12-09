@@ -28,6 +28,7 @@ for entry in main.pico.lua main.p8; do
   { cat header expected.lua; if [[ $entry == *.p8 ]]; then cat assets; fi; } > expected.p8
   config "$entry"
   phase8 build; cmp expected.p8 game.p8
+  rm game.p8  # run must build from the entry, not play the preceding build.
   phase8 run "$entry"; cmp expected.p8 played.p8
   phase8-run --dev-build "$entry" "$PWD/dev"; cmp expected.p8 dev/game.p8
 done

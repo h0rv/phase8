@@ -42,7 +42,7 @@ cart() {
 }
 cat > "$work/driver.lua" <<'LUA'
 local drawn, sound, song = false, false, false
-function spr(id, x, y) assert(id == 4 and x == 0 and y == 0); drawn = true end
+function spr(id, x, y) assert(id == 4 and x == 0 and y == 2); drawn = true end
 function sfx(id) assert(id == 0); sound = true; return 0 end
 function music(id) assert(id == 0); song = true end
 dofile(arg[1])
@@ -58,7 +58,7 @@ typo() {
   if "$@" > "$work/diagnostic" 2>&1; then fail "$*: accepted $to"; fi
   grep -F "$to" "$work/diagnostic" >/dev/null || { cat "$work/diagnostic" >&2; fail "missing $to diagnostic"; }
 }
-lua_source() { printf '%s\n' 'spr(sprites.hero, sprites.tiles[1], 0)' 'sfx(0)' 'music(0)'; }
+lua_source() { printf '%s\n' 'spr(sprites.hero, sprites.tiles[1], sprites.tiles[2])' 'sfx(0)' 'music(0)'; }
 
 project lua
 lua_source > main.lua
@@ -89,6 +89,7 @@ cp "$root/examples/luau/darklua.json" .
 phase8 types > sprites.d.luau
 analyze() { luau-lsp analyze --platform=standard --definitions="@pico8=$root/bindings/luau/pico8.d.luau" --definitions=@sprites=sprites.d.luau main.luau; }
 analyze
+luau-lsp analyze --platform=standard --definitions="@pico8=$root/bindings/luau/pico8.d.luau" "$root/bindings/luau/check.luau"
 cart
 typo main.luau hero herro analyze
 
@@ -96,7 +97,7 @@ project ts
 cp "$root/examples/typescript/"{package.json,package-lock.json,tsconfig.json,pico8.d.ts} .
 # The example uses an explicit files list, so opt in to the generated ambient declarations.
 node -e 'const fs=require("fs"), c=require("./tsconfig.json"); c.files.push("sprites.d.ts"); fs.writeFileSync("tsconfig.json",JSON.stringify(c))'
-printf '%s\n' 'spr(sprites.hero, sprites.tiles[0], 0);' 'sfx(0);' 'music(0);' > main.ts
+printf '%s\n' 'spr(sprites.hero, sprites.tiles[0], sprites.tiles[1]);' 'sfx(0);' 'music(0);' > main.ts
 npm ci --silent --ignore-scripts
 phase8 types > sprites.d.ts
 ./node_modules/.bin/tsc --noEmit
@@ -115,7 +116,7 @@ cart
 typo main.tl hero herro tl check main.tl
 
 project fnl
-printf '%s\n' '(spr sprites.hero (. sprites.tiles 1) 0)' '(sfx 0)' '(music 0)' 'nil' > main.fnl
+printf '%s\n' '(spr sprites.hero (. sprites.tiles 1) (. sprites.tiles 2))' '(sfx 0)' '(music 0)' 'nil' > main.fnl
 phase8 types > flsproject.fnl
 [[ -s flsproject.fnl ]] || fail 'no Fennel language server project'
 fennel-ls --lint main.fnl
@@ -127,7 +128,7 @@ typo main.fnl sprites spites fennel-ls --lint main.fnl
 # compilers and runtime rather than treating a successful parse as a type check.
 for ext in moon yue; do
   project "$ext"
-  printf '%s\n' 'spr sprites.hero, sprites.tiles[1], 0' 'sfx 0' 'music 0' 'return' > "main.$ext"
+  printf '%s\n' 'spr sprites.hero, sprites.tiles[1], sprites.tiles[2]' 'sfx 0' 'music 0' 'return' > "main.$ext"
   phase8 types > sprites.lua
   [[ -s sprites.lua ]] || fail "no declarations for $ext"
   luac -p sprites.lua

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Type-check every public name without executing console functions on the host.
+# Check inventory names in TypeScript, Teal and the LuaLS declaration file.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d)
@@ -8,9 +8,18 @@ cd "$work"
 grep -E '^[a-z][a-z0-9]*$' "$root/bindings/api.txt" > names
 LC_ALL=C sort -cu names
 # Lowercasing a user name must not replace a console function, even unused ones.
-awk '{ print toupper($0) " = 1" }' names > caps.lua
+awk '{ print toupper($0) " = " NR } END { print "FOLDCONTROL = 0" }' names > caps.lua
 lua "$root/dist/phase8.lua" caps.lua --lowercase -o folded.lua
-lua -e 'local env = {}; assert(loadfile("folded.lua", "t", env))(); for name in io.lines("names") do assert(env[name] == nil, name) end'
+lua -e '
+  local env, assigned = {}, {}
+  assert(loadfile("folded.lua", "t", env))()
+  assert(env.foldcontrol == 0, "lowercase was not applied")
+  for _, value in pairs(env) do assigned[value] = true end
+  local i = 0
+  for name in io.lines("names") do
+    i = i + 1
+    assert(env[name] == nil and assigned[i], name)
+  end'
 cp "$root/examples/typescript/"{tsconfig.json,package.json,package-lock.json,pico8.d.ts} .
 cp "$root/examples/teal/"{pico8.d.tl,tlconfig.lua} .
 while read -r name; do

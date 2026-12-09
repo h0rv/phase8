@@ -56,14 +56,13 @@ def references(path: Path) -> list[int]:
     return [int(n) for n in output.split()]
 
 
-def reject(label: str, assets: str, extra: str = "") -> None:
+def reject(label: str, assets: str, extra: str = "", *, diagnostic: str = "") -> None:
     config(assets, extra=extra)
     before = OUT.read_bytes()
     PLAYER.unlink(missing_ok=True)
-    p = subprocess.run(["phase8", "run"], capture_output=True, timeout=60)
-    assert p.returncode != 0 and (p.stderr or p.stdout), (
-        f"accepted or silently rejected {label}"
-    )
+    p = subprocess.run(["phase8", "run"], capture_output=True, text=True, timeout=60)
+    message = p.stderr + p.stdout
+    assert p.returncode != 0 and message and diagnostic in message, (label, message)
     assert OUT.read_bytes() == before and not PLAYER.exists(), (
         f"published failed build: {label}"
     )
@@ -202,7 +201,12 @@ def existing_carts() -> None:
                 (1, "map reference"),
                 (0x21, "nibble-swapped shared map reference"),
             ):
-                reject(label, "{" + asset(str(HERO_PATH), f"at={at}") + "}", extra)
+                reject(
+                    label,
+                    "{" + asset(str(HERO_PATH), f"at={at}") + "}",
+                    extra,
+                    diagnostic=f"base sprite {at} is reserved",
+                )
         config(
             "{" + asset(str(HERO_PATH), "at=19,replace=true", "hero") + "}",
             entry,

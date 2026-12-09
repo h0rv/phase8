@@ -132,7 +132,7 @@ set -- {{vars.fnl_files}}
 fennel-ls --lint "$@"
 fennel --globals-only 'arg,assert,error,io,ipairs,load,math,os,pairs,pcall,print,rawset,require,setmetatable,string,table,tonumber,tostring,type' --compile src/*.fnl tests/run.fnl tests/unit/*.fnl tests/fixtures/*/*.fnl >/dev/null
 fennel --globals-only 'cls,circfill,math' --compile examples/fennel/*.fnl >/dev/null
-shellcheck tests/*.sh mise-tasks/cart bin/phase8-run bin/phase8-dev
+shellcheck tests/*.sh tests/fixtures/assets/player.sh scripts/*.sh scripts/shrinko8 scripts/phase8-project mise-tasks/cart bin/phase8-run bin/phase8-dev
 '''
 
 [tasks.test]
@@ -168,7 +168,7 @@ run = "mise exec lua-language-server@3.19.2 github:JohnnyMorganz/luau-lsp@1.70.1
 
 [tasks.e2e]
 description = "Compile, lint, package and execute the frontend fixtures"
-run = "bash tests/e2e.sh && bash tests/to-lua.sh && bash tests/project.sh && bash tests/typescript-project.sh && bash tests/dev.sh && bash tests/native-buttons.sh && bash tests/assets.sh && bash tests/kenney-audio.sh"
+run = "bash tests/e2e.sh && bash tests/to-lua.sh && bash tests/project.sh && bash tests/typescript-project.sh && bash tests/dev.sh && bash tests/dev-diagnostics.sh && ./tests/dev-display.py && bash tests/native-buttons.sh && bash tests/assets.sh && bash tests/kenney-audio.sh"
 
 [tasks.fake08]
 description = "Replay a generated game and an upstream cart in FAKE-08"

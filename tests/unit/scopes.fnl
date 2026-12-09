@@ -37,7 +37,7 @@
   ;; with the same set, as the bundler does after discovering new members.
   (local members {})
   (local consumer "return api['Foo']")
-  (lower consumer string.lower members)
+  (assert (= "return api['Foo']" (lower consumer string.lower members)))
   (local producer (lower "api={Foo=7};" string.lower members))
   (assert (= 7 ((assert (load (.. producer
                                   (lower consumer string.lower members))

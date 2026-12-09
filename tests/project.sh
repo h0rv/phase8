@@ -81,7 +81,7 @@ assert_events process launch
 grep -Fq "$PLAYER_MARKER" "$cart" || fail 'processed cart was not retained'
 
 # Obtain token counts independently from the actual code, not word counts or
-# snapshots of shrinko8 output. Do not couple this to CLI labels or layout.
+# snapshots of shrinko8 output. Match each count to its stage and unit.
 tokens() {
   "$SHRINK" "$1" --input-count --parsable-count --no-count-compress |
     awk -F: '$1=="count" && $2=="input" && $3=="tokens" && $4~/^[0-9]+$/ {n++; value=$4} END {if(n!=1) exit 1; print value}'
@@ -90,12 +90,14 @@ config "$output_field" "$processor_field" '  stats = true,'
 phase8 build > "$work/stats" 2>&1 || { cat "$work/stats" >&2; fail 'stats build'; }
 before=$(tokens "$SNAPSHOT"); after=$(tokens "$cart")
 [[ $before != "$after" && $before != 46 && $after != 46 ]] || fail 'stats fixture must yield distinct counts'
-for n in 46 "$before" "$after"; do
-  grep -Eq "(^|[^[:alnum:]_])$n([^[:alnum:]_]|$)" "$work/stats" || { cat "$work/stats" >&2; fail "missing statistic $n"; }
-done
+assert_stat() {
+  grep -Eq "^$2 .*[^0-9]$3 $4([; ,]|$)" "$1" || { cat "$1" >&2; fail "missing $2 statistic: $3 $4"; }
+}
+assert_stat "$work/stats" source 46 lines
+assert_stat "$work/stats" generated "$before" tokens
+assert_stat "$work/stats" processed "$after" tokens
 for log in "$work/default" "$work/quiet"; do
-  if grep -Eq "(^|[^[:alnum:]_])$before([^[:alnum:]_]|$)" "$log" &&
-     grep -Eq '(^|[^[:alnum:]_])46([^[:alnum:]_]|$)' "$log"; then fail 'disabled stats reported statistics'; fi
+  if grep -Eq '^(source|generated|processed) .* [0-9]+ (lines|tokens)' "$log"; then fail 'disabled stats reported statistics'; fi
 done
 : > "$TRACE"
 config "$output_field" '  processor = "shrinko8",'
@@ -223,6 +225,7 @@ for spec in 'tl tl teal_override' 'ts tstl typescript_override'; do
   : > "$entry"
   ln -s "$PWD/my tools/test $tool" "$work/tools/alternate-$tool"
   for exe in "my tools/test $tool" "alternate-$tool"; do
+    rm -f "$cart"
     config "$output_field" "tools={ $tool=[[$exe]] },"
     from_child build
     grep -Fq "$marker" "$cart" || fail "did not use $exe"
@@ -279,7 +282,7 @@ config "$output_field" "$shrink_field" 'stats=true,'
 from_child build > "$work/override-stats"
 count=$("$shrink_bin" "$entry" --input-count --parsable-count --no-count-compress | awk -F: '$1=="count" && $2=="input" && $3=="tokens" {print $4}')
 [[ $count =~ ^[0-9]+$ ]] || fail 'invalid reference token count'
-grep -Eq "(^|[^[:alnum:]_])$count([^[:alnum:]_]|$)" "$work/override-stats" || fail 'missing configured shrinko8 stats'
+assert_stat "$work/override-stats" generated "$count" tokens
 # Compare the complete argv, including empty arguments. The generated paths
 # vary per build, so identify them by their roles rather than their names.
 export ARGV_LOG=$work/argv
@@ -312,6 +315,7 @@ args="args={\"--out\",\"{output}\",[[$literal]],\"\",\"--in\",\"{input}\",\"{out
 printf '%s\0' --out '{output}' "$literal" '' --in '{input}' '{output}' '{input}' > "$work/expected-argv"
 for selector in 'preset="shrinko8"' "$command_field"; do
   config "$output_field" 'tools={shrinko8="my tools/argv probe"},' "processor={$selector,$args},"
+  rm -f "$ARGV_LOG" "$cart"
   from_child build
   cmp "$work/expected-argv" "$ARGV_LOG" || fail "incorrect override argv for $selector"
   grep -Fq argv_probe "$cart" || fail 'missing processor result'
@@ -322,7 +326,7 @@ config "$output_field" "$shrink_field" "processor={$command_field,$args}, stats=
 : > "$TRACE"
 from_child build > "$work/custom-stats"
 assert_events process
-grep -Eq "(^|[^[:alnum:]_])$count([^[:alnum:]_]|$)" "$work/custom-stats" || fail 'missing stats with custom command'
+assert_stat "$work/custom-stats" generated "$count" tokens
 cp "$cart" "$work/old.p8"
 if BREAK_PROCESSOR=1 from_child build > "$work/error" 2>&1; then fail 'ignored processor failure'; fi
 cmp "$work/old.p8" "$cart" || fail 'processor failure replaced the cart'

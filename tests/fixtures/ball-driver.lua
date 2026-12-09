@@ -14,5 +14,6 @@ for frame = 0, 224 do
   _update()
 end
 _init()
+x, cleared = nil, false
 _draw()
 assert(x == 8, 'ball did not reset')

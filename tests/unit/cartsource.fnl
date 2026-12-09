@@ -11,7 +11,18 @@
       (assert (= line 6))))
   (assert (= (get-source "pico-8 cartridge // http://www.pico-8.com\nversion 42\n__lua__"
                          "empty.p8") ""))
-  (assert (not (pcall get-source "local x = 1" "broken.p8")))
-  (assert (not (pcall get-source
-                      "pico-8 cartridge // http://www.pico-8.com\n__gfx__\n01"
-                      "empty.p8"))))
+  (each [_ [input file reason] (ipairs [["local x = 1"
+                                         "broken.p8"
+                                         "missing PICO-8 text cartridge header"]
+                                        ["pico-8 cartridge // http://www.pico-8.com\n__gfx__\n01"
+                                         "empty.p8"
+                                         "cartridge has no __lua__ section"]
+                                        ["\137PNG"
+                                         "game.p8"
+                                         "expected a text .p8 cartridge, not a PNG"]
+                                        ["x\0y"
+                                         "game.lua"
+                                         "expected text input"]])]
+    (local (ok err) (pcall get-source input file))
+    (assert (and (not ok) (= err (.. file ":1:1: error: " reason)))
+            (tostring err))))
